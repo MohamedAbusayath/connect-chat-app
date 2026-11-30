@@ -180,7 +180,7 @@ export function ChatProvider({ children }) {
       return
     }
 
-    const nextSocket = io(import.meta.env.VITE_SOCKET_URL || "http://localhost:5000", {
+    const nextSocket = io(import.meta.env.VITE_SOCKET_URL , {
       auth: { token: accessToken },
       reconnection: true,
       reconnectionAttempts: 10,
