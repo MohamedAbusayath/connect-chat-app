@@ -5,9 +5,24 @@ import LoginPage from "./components/LoginPage"
 import AppShell from "./components/AppShell"
 
 function AppContent() {
-  const { session, authReady } = useAuth()
+  const { session, authReady, authInitializationError, retryAuthInitialization } = useAuth()
   if (!authReady) {
-    return <main className="grid min-h-full place-items-center text-sm text-slate-500">Checking your session...</main>
+    return (
+      <main className="grid min-h-full place-items-center px-6 text-sm text-slate-500">
+        <div className="text-center">
+          <p>{authInitializationError || "Checking your session..."}</p>
+          {authInitializationError && (
+            <button
+              type="button"
+              onClick={retryAuthInitialization}
+              className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700"
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      </main>
+    )
   }
   return session ? <AppShell /> : <LoginPage />
 }

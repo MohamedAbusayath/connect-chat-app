@@ -29,8 +29,18 @@ export async function refreshRequest() {
     method: "POST",
     credentials: "include",
   })
-  const result = await response.json()
-  if (!response.ok) throw new Error(result.message || "Refresh failed")
+  let result
+  try {
+    result = await response.json()
+  } catch (error) {
+    if (response.ok) throw error
+    result = {}
+  }
+  if (!response.ok) {
+    const error = new Error(result.message || "Refresh failed")
+    error.status = response.status
+    throw error
+  }
   return result.data
 }
 
@@ -41,33 +51,46 @@ export async function logoutRequest() {
   }).catch(() => {})
 }
 
-export async function getConversationsRequest(accessToken) {
-  const response = await fetch(`${API_URL}/api/conversations`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+function authenticatedRequest(url, accessToken, options, authenticatedFetch) {
+  const requestOptions = {
+    ...options,
+    headers: { ...(options.headers || {}), Authorization: `Bearer ${accessToken}` },
     credentials: "include",
-  })
+  }
+  return authenticatedFetch
+    ? authenticatedFetch(url, requestOptions)
+    : fetch(url, requestOptions)
+}
+
+export async function getConversationsRequest(accessToken, authenticatedFetch) {
+  const response = await authenticatedRequest(`${API_URL}/api/conversations`, accessToken, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  }, authenticatedFetch)
   const result = await response.json()
   if (!response.ok) throw new Error(result.message || "Could not load conversations")
   return result.data
 }
 
-export async function createDirectConversationRequest(accessToken, userId) {
-  const response = await fetch(`${API_URL}/api/conversations`, {
+export async function createDirectConversationRequest(accessToken, userId, authenticatedFetch) {
+  const response = await authenticatedRequest(`${API_URL}/api/conversations`, accessToken, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-    credentials: "include",
     body: JSON.stringify({ type: "direct", userId }),
-  })
+  }, authenticatedFetch)
   const result = await response.json()
   if (!response.ok) throw new Error(result.message || "Could not start conversation")
   return result.data
 }
 
-export async function searchUsersRequest(accessToken, query) {
-  const response = await fetch(`${API_URL}/api/users/search?q=${encodeURIComponent(query)}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    credentials: "include",
-  })
+export async function searchUsersRequest(accessToken, query, authenticatedFetch) {
+  const response = await authenticatedRequest(
+    `${API_URL}/api/users/search?q=${encodeURIComponent(query)}`,
+    accessToken,
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
+    authenticatedFetch,
+  )
   const result = await response.json()
   if (!response.ok) throw new Error(result.message || "User search failed")
   return result.data

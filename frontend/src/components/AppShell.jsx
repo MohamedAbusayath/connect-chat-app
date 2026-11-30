@@ -23,7 +23,7 @@ function timeLabel(value) {
 }
 
 export default function AppShell() {
-  const { session, logout } = useAuth()
+  const { session, logout, authenticatedFetch } = useAuth()
   const chat = useChat()
   const notifications = useNotifications()
   const { selectConversation } = chat
@@ -61,7 +61,7 @@ export default function AppShell() {
       setUserSearchLoading(true)
       setUserSearchError("")
       try {
-        const users = await searchUsersRequest(session.accessToken, normalizedUserSearch)
+        const users = await searchUsersRequest(session.accessToken, normalizedUserSearch, authenticatedFetch)
         if (!cancelled) {
           setUserResults(users.filter((user) => String(user.id) !== String(session.userId)))
         }
@@ -75,7 +75,7 @@ export default function AppShell() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [newChatOpen, normalizedUserSearch, session.accessToken, session.userId])
+  }, [authenticatedFetch, newChatOpen, normalizedUserSearch, session.accessToken, session.userId])
 
   useEffect(() => {
     if (!newChatOpen) return undefined

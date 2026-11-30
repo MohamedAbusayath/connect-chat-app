@@ -1,18 +1,26 @@
 const ApiResponse = require("../utils/ApiResponse");
 const { config } = require("../config/env");
+const logger = require("../utils/logger");
+
+function getRefreshCookieOptions(nodeEnv = config.nodeEnv) {
+  const production = nodeEnv === "production";
+  return {
+    httpOnly: true,
+    secure: production,
+    sameSite: production ? "none" : "strict",
+    path: "/",
+  };
+}
 
 function setRefreshCookie(res, token) {
   res.cookie("refreshToken", token, {
-    httpOnly: true,
-    secure: config.nodeEnv === "production",
-    sameSite: "strict",
-    path: "/",
+    ...getRefreshCookieOptions(),
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 }
 
 function clearRefreshCookie(res) {
-  res.clearCookie("refreshToken", { path: "/" });
+  res.clearCookie("refreshToken", getRefreshCookieOptions());
 }
 
 function createAuthController(authService) {
@@ -42,9 +50,19 @@ function createAuthController(authService) {
     },
 
     async refresh(req, res) {
-      const result = await authService.refresh(req.cookies?.refreshToken);
-      setRefreshCookie(res, result.refreshToken);
-      return ApiResponse.success(res, { userId: result.userId, accessToken: result.accessToken });
+      logger.info("Refresh request started", { requestId: req.id });
+      try {
+        const result = await authService.refresh(req.cookies?.refreshToken);
+        setRefreshCookie(res, result.refreshToken);
+        logger.info("Refresh request succeeded", { requestId: req.id });
+        return ApiResponse.success(res, { userId: result.userId, accessToken: result.accessToken });
+      } catch (error) {
+        logger.warn("Refresh request failed", {
+          requestId: req.id,
+          status: error.status || 500,
+        });
+        throw error;
+      }
     },
 
     async logout(req, res) {
@@ -59,4 +77,4 @@ function createAuthController(authService) {
   };
 }
 
-module.exports = { createAuthController };
+module.exports = { createAuthController, getRefreshCookieOptions };

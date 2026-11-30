@@ -32,6 +32,7 @@ export function ChatProvider({ children }) {
   const joinedRef = useRef(new Set())
   const messageIdsRef = useRef(new Set())
   const latestRef = useRef(null)
+  const socketRefreshTokenRef = useRef(null)
   const hasConnectedRef = useRef(false)
   const notifyOnNextRecoveryRef = useRef(false)
   const accessToken = session?.accessToken
@@ -49,7 +50,7 @@ export function ChatProvider({ children }) {
       return
     }
     let cancelled = false
-    getConversationsRequest(session.accessToken)
+    getConversationsRequest(session.accessToken, authenticatedFetch)
       .then((items) => {
         if (!cancelled) {
           const normalized = items.map((item) => {
@@ -70,7 +71,7 @@ export function ChatProvider({ children }) {
       })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [session?.accessToken, session?.userId])
+  }, [authenticatedFetch, session?.accessToken, session?.userId])
 
   const mergeMessages = useCallback((conversationId, incoming) => {
     incoming.forEach((message) => messageIdsRef.current.add(`${conversationId}:${message.id}`))
@@ -140,7 +141,7 @@ export function ChatProvider({ children }) {
 
   const startConversation = useCallback(async (user) => {
     if (!session?.accessToken) throw new Error("You are not signed in")
-    const created = await createDirectConversationRequest(session.accessToken, user.id)
+    const created = await createDirectConversationRequest(session.accessToken, user.id, authenticatedFetch)
     const id = String(created.id || created._id)
     const conversation = {
       ...created,
@@ -154,7 +155,7 @@ export function ChatProvider({ children }) {
     ])
     await selectConversation(id)
     return conversation
-  }, [selectConversation, session])
+  }, [authenticatedFetch, selectConversation, session])
 
   useEffect(() => {
     if (conversations[0] && selectedRef.current === null) {
@@ -197,11 +198,19 @@ export function ChatProvider({ children }) {
       joinedRef.current.clear()
       setJoined(new Set())
       setConnectionStatus(reason === "io server disconnect" ? "Disconnected" : "Reconnecting")
+      console.info("[socket] Disconnected", { reason })
     })
-    nextSocket.on("reconnect_attempt", () => setConnectionStatus("Reconnecting"))
+    nextSocket.on("reconnect_attempt", () => {
+      setConnectionStatus("Reconnecting")
+      console.info("[socket] Reconnecting")
+    })
     nextSocket.on("connect_error", async (error) => {
       setConnectionStatus("Reconnecting")
-      if (/unauthorized|invalid|expired|jwt/i.test(error.message || "")) {
+      if (
+        /unauthorized|invalid|expired|jwt/i.test(error.message || "")
+        && socketRefreshTokenRef.current !== accessToken
+      ) {
+        socketRefreshTokenRef.current = accessToken
         try {
           const refreshed = await latestRef.current.refresh()
           nextSocket.auth = { token: refreshed.accessToken }
