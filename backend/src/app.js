@@ -12,6 +12,7 @@ const { errorMiddleware } = require("./middleware/error.middleware");
 
 function createApp({ services, mongoEnabled }) {
   const app = express();
+  app.set("trust proxy", 1);
   app.use(helmet({ crossOriginResourcePolicy: false }));
   app.use(createCorsMiddleware());
   app.use(express.json({ limit: "1mb" }));
