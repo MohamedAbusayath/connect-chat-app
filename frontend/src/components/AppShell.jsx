@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext"
 import { useChat } from "../context/ChatContext"
 import { useNotifications } from "../context/NotificationContext"
 import { searchUsersRequest } from "../services/api"
+import "./AppShell.css"
 
 function initials(name = "") {
   return String(name).replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase()
@@ -164,16 +165,16 @@ export default function AppShell() {
   }
 
   return (
-    <div className="h-full flex overflow-hidden bg-white">
-      <aside className="hidden md:flex w-[72px] shrink-0 flex-col items-center border-r border-slate-200 bg-slate-50/80 py-4">
-        <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white grid place-items-center shadow-sm" title="Connect">
+    <div className="workspace-app h-full flex overflow-hidden bg-white">
+      <aside className="workspace-rail hidden md:flex w-[72px] shrink-0 flex-col items-center border-r border-slate-200 bg-slate-50/80 py-4">
+        <div className="workspace-rail__brand w-10 h-10 rounded-xl bg-indigo-600 text-white grid place-items-center shadow-sm" title="Connect">
           <MessageCircle size={20} />
         </div>
-        <nav className="mt-8 flex flex-col gap-2" aria-label="Primary navigation">
-          <button className="relative w-10 h-10 rounded-lg bg-white text-indigo-600 shadow-sm border border-slate-200 grid place-items-center" title="Chats">
+        <nav className="workspace-rail__nav mt-8 flex flex-col gap-2" aria-label="Primary navigation">
+          <button className="workspace-rail__item workspace-rail__item--active relative w-10 h-10 rounded-lg bg-white text-indigo-600 shadow-sm border border-slate-200 grid place-items-center" title="Chats" aria-label="Messages">
             <MessageCircle size={19} />
           </button>
-          <button onClick={() => setNotificationsOpen(true)} className="relative w-10 h-10 rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 grid place-items-center" title="Notifications">
+          <button onClick={() => setNotificationsOpen(true)} className="workspace-rail__item relative w-10 h-10 rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 grid place-items-center" title="Notifications" aria-label="Notifications">
             <Bell size={19} />
             {notifications.unreadNotificationCount > 0 && (
               <span className="absolute -right-1 -top-1 min-w-4 h-4 rounded-full bg-indigo-600 px-1 text-[9px] font-semibold leading-4 text-white">
@@ -182,34 +183,34 @@ export default function AppShell() {
             )}
           </button>
         </nav>
-        <div className="mt-auto flex flex-col items-center gap-3">
+        <div className="workspace-profile mt-auto flex flex-col items-center gap-3">
           <div className="relative" title={session.userId}>
-            <div className="w-9 h-9 rounded-full bg-slate-800 text-white grid place-items-center text-xs font-semibold">
+            <div className="workspace-profile__avatar w-9 h-9 rounded-full bg-slate-800 text-white grid place-items-center text-xs font-semibold">
               {initials(session.userId)}
             </div>
             <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-slate-50" />
           </div>
-          <button onClick={handleLogout} className="w-9 h-9 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-white grid place-items-center" title="Log out">
+          <button onClick={handleLogout} className="workspace-rail__item w-9 h-9 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-white grid place-items-center" title="Log out" aria-label="Log out">
             <LogOut size={17} />
           </button>
         </div>
       </aside>
 
-      <aside className={`${mobileChatOpen ? "hidden" : "flex"} md:flex w-full md:w-[300px] lg:w-[320px] shrink-0 flex-col border-r border-slate-200 bg-white`}>
-        <div className="h-[72px] flex items-end justify-between px-5 pb-3">
+      <aside className={`workspace-sidebar ${mobileChatOpen ? "hidden" : "flex"} md:flex w-full md:w-[300px] lg:w-[320px] shrink-0 flex-col border-r border-slate-200 bg-white`}>
+        <div className="workspace-sidebar__header h-[72px] flex items-end justify-between px-5 pb-3">
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight text-slate-950">Messages</h1>
             <button
               type="button"
               onClick={() => setNewChatOpen(true)}
-              className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+              className="workspace-new-chat grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
               aria-label="New chat"
               title="New chat"
             >
               <Plus size={17} />
             </button>
           </div>
-          <button onClick={() => setNotificationsOpen(true)} className="md:hidden relative w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 grid place-items-center" title="Notifications">
+          <button onClick={() => setNotificationsOpen(true)} className="workspace-mobile-notifications md:hidden relative w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 grid place-items-center" title="Notifications" aria-label="Notifications">
             <Bell size={18} />
             {notifications.unreadNotificationCount > 0 && (
               <span className="absolute -right-1 -top-1 min-w-4 h-4 rounded-full bg-indigo-600 px-1 text-[9px] font-semibold leading-4 text-white">
@@ -225,7 +226,8 @@ export default function AppShell() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search conversations"
-              className="w-full h-10 rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none focus:border-indigo-400 focus:ring-3 focus:ring-indigo-100"
+              className="workspace-search w-full h-10 rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none focus:border-indigo-400 focus:ring-3 focus:ring-indigo-100"
+              aria-label="Search conversations"
             />
           </div>
         </div>
@@ -238,9 +240,10 @@ export default function AppShell() {
               <button
                 key={conversation.id}
                 onClick={() => openConversation(conversation.id)}
-                className={`w-full flex items-center gap-3 rounded-lg px-3 py-3 text-left transition ${active ? "bg-indigo-50" : "hover:bg-slate-50"}`}
+                className={`workspace-conversation w-full flex items-center gap-3 rounded-lg px-3 py-3 text-left transition ${active ? "workspace-conversation--active bg-indigo-50" : "hover:bg-slate-50"}`}
+                aria-current={active ? "true" : undefined}
               >
-                <div className={`w-11 h-11 shrink-0 rounded-full ${conversation.color} text-white grid place-items-center text-sm font-semibold`}>
+                <div className="workspace-avatar w-11 h-11 shrink-0 rounded-full text-white grid place-items-center text-sm font-semibold">
                   {initials(conversation.name)}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -251,7 +254,7 @@ export default function AppShell() {
                   <div className="mt-1 flex items-center justify-between gap-2">
                     <span className="truncate text-xs text-slate-500">{lastMessage?.message || "No messages yet"}</span>
                     {(notifications.unreadByConversation[conversation.id] || 0) > 0 && (
-                      <span className="shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-indigo-600 text-white grid place-items-center text-[10px] font-semibold">
+                      <span className="workspace-unread shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-indigo-600 text-white grid place-items-center text-[10px] font-semibold">
                         {notifications.unreadByConversation[conversation.id]}
                       </span>
                     )}
@@ -264,35 +267,35 @@ export default function AppShell() {
         </div>
         <div className="md:hidden border-t border-slate-200 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-slate-800 text-white grid place-items-center text-xs">{initials(session.userId)}</div>
+            <div className="workspace-profile__avatar w-8 h-8 rounded-full bg-slate-800 text-white grid place-items-center text-xs">{initials(session.userId)}</div>
             <span className="text-sm font-medium">{session.userId}</span>
           </div>
-          <button onClick={handleLogout} className="w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100 grid place-items-center" title="Log out"><LogOut size={17} /></button>
+          <button onClick={handleLogout} className="workspace-rail__item w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100 grid place-items-center" title="Log out" aria-label="Log out"><LogOut size={17} /></button>
         </div>
       </aside>
 
-      <main className={`${mobileChatOpen ? "flex" : "hidden"} md:flex flex-1 min-w-0 flex-col bg-[#fbfcfe]`}>
+      <main className={`workspace-chat ${mobileChatOpen ? "workspace-chat--open flex" : "hidden"} md:flex flex-1 min-w-0 flex-col bg-[#fbfcfe]`}>
         {selected ? (
           <>
-            <header className="h-[72px] shrink-0 px-3 sm:px-5 border-b border-slate-200 bg-white flex items-center">
-              <button onClick={() => setMobileChatOpen(false)} className="md:hidden w-9 h-9 mr-1 rounded-lg text-slate-500 hover:bg-slate-100 grid place-items-center" title="Back">
+            <header className="workspace-chat__header h-[72px] shrink-0 px-3 sm:px-5 border-b border-slate-200 bg-white flex items-center">
+              <button onClick={() => setMobileChatOpen(false)} className="workspace-icon-button md:hidden w-9 h-9 mr-1 rounded-lg text-slate-500 hover:bg-slate-100 grid place-items-center" title="Back" aria-label="Back to conversations">
                 <ArrowLeft size={19} />
               </button>
-              <div className={`w-10 h-10 shrink-0 rounded-full ${selected.color} text-white grid place-items-center text-sm font-semibold`}>
+              <div className="workspace-avatar workspace-avatar--header w-10 h-10 shrink-0 rounded-full text-white grid place-items-center text-sm font-semibold">
                 {initials(selected.name)}
               </div>
               <div className="ml-3 min-w-0">
                 <div className="flex items-center gap-2">
-                  <h2 className="truncate text-sm font-semibold text-slate-950">{selected.name}</h2>
+                  <h2 className="workspace-chat__title truncate text-sm font-semibold text-slate-950">{selected.name}</h2>
                   <span className="hidden sm:inline text-xs text-slate-400">#{selected.id}</span>
                 </div>
-                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
-                  <Circle size={7} fill="#22c55e" className="text-emerald-500" />
+                <p className={`workspace-status mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 ${chat.connectionStatus === "Connected" ? "workspace-status--connected" : ""}`}>
+                  <Circle size={7} fill="currentColor" />
                   {chat.connectionStatus}
                 </p>
               </div>
               <div className="ml-auto flex items-center gap-1">
-                <button onClick={() => setNotificationsOpen(true)} className="relative w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 grid place-items-center" title="Notifications">
+                <button onClick={() => setNotificationsOpen(true)} className="workspace-icon-button relative w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 grid place-items-center" title="Notifications" aria-label="Notifications">
                   <Bell size={17} />
                   {notifications.unreadNotificationCount > 0 && (
                     <span className="absolute -right-0.5 -top-0.5 min-w-4 h-4 rounded-full bg-indigo-600 px-1 text-[9px] font-semibold leading-4 text-white">
@@ -300,11 +303,11 @@ export default function AppShell() {
                     </span>
                   )}
                 </button>
-                <button className="w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 grid place-items-center" title="Conversation information"><Info size={17} /></button>
+                <button className="workspace-icon-button w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 grid place-items-center" title="Conversation information" aria-label="Conversation information"><Info size={17} /></button>
               </div>
             </header>
 
-            <div ref={messageScrollRef} onScroll={handleScroll} className="relative flex-1 overflow-y-auto px-4 sm:px-8 py-5">
+            <div ref={messageScrollRef} onScroll={handleScroll} className="workspace-messages relative flex-1 overflow-y-auto px-4 sm:px-8 py-5">
               {chat.loading[selected.id] && messages.length === 0 ? (
                 <div className="space-y-4 max-w-2xl mx-auto">
                   {[0, 1, 2].map((item) => (
@@ -314,16 +317,16 @@ export default function AppShell() {
                   ))}
                 </div>
               ) : chat.errors[selected.id] ? (
-                <div className="h-full grid place-items-center">
+                <div className="workspace-message-state h-full grid place-items-center">
                   <div className="text-center">
                     <p className="text-sm text-slate-600">{chat.errors[selected.id]}</p>
-                    <button onClick={() => chat.recoverMessages(selected.id)} className="mt-3 text-sm font-medium text-indigo-600 hover:text-indigo-700">Try again</button>
+                    <button onClick={() => chat.recoverMessages(selected.id)} className="workspace-link mt-3 text-sm font-medium text-indigo-600 hover:text-indigo-700">Try again</button>
                   </div>
                 </div>
               ) : messages.length === 0 ? (
-                <div className="h-full grid place-items-center text-center">
+                <div className="workspace-message-state h-full grid place-items-center text-center">
                   <div>
-                    <div className={`w-12 h-12 mx-auto rounded-full ${selected.color} text-white grid place-items-center text-sm font-semibold`}>{initials(selected.name)}</div>
+                    <div className="workspace-avatar workspace-avatar--empty w-12 h-12 mx-auto rounded-full text-white grid place-items-center text-sm font-semibold">{initials(selected.name)}</div>
                     <h3 className="mt-3 text-sm font-semibold text-slate-800">Start a conversation</h3>
                     <p className="mt-1 text-xs text-slate-500">Send the first message to {selected.name}.</p>
                   </div>
@@ -334,8 +337,9 @@ export default function AppShell() {
                     const own = message.senderId === session.userId
                     const previous = messages[index - 1]
                     const showDate = !previous || new Date(previous.createdAt).toDateString() !== new Date(message.createdAt).toDateString()
+                    const grouped = Boolean(previous && previous.senderId === message.senderId && !showDate)
                     return (
-                      <div key={message.id}>
+                      <div key={message.id} className={`workspace-message-row ${grouped ? "workspace-message-row--grouped" : ""}`}>
                         {showDate && (
                           <div className="flex items-center gap-3 my-5">
                             <div className="h-px flex-1 bg-slate-100" />
@@ -347,11 +351,13 @@ export default function AppShell() {
                         )}
                         <div className={`flex ${own ? "justify-end" : "justify-start"}`}>
                           <div className={`max-w-[82%] sm:max-w-[70%] ${own ? "items-end" : "items-start"} flex flex-col`}>
-                            {!own && <span className="mb-1 ml-1 text-[11px] font-medium text-slate-500">{message.senderId}</span>}
-                            <div className={`rounded-2xl px-4 py-2.5 text-[15px] leading-6 ${own ? "rounded-br-md bg-indigo-600 text-white" : "rounded-bl-md bg-slate-100 text-slate-800"}`}>
+                            {!own && !grouped && (
+                              <span className="workspace-message__sender mb-1 ml-1 text-[11px] font-medium text-slate-500">{message.senderId}</span>
+                            )}
+                            <div className={`workspace-message__bubble rounded-2xl px-4 py-2.5 text-[15px] leading-6 ${own ? "workspace-message__bubble--sent rounded-br-md bg-indigo-600 text-white" : "workspace-message__bubble--received rounded-bl-md bg-slate-100 text-slate-800"} ${grouped ? "workspace-message__bubble--grouped" : ""}`}>
                               {message.message}
                             </div>
-                            <span className="mt-1 px-1 text-[10px] text-slate-400">
+                            <span className="workspace-message__time mt-1 px-1 text-[10px] text-slate-400">
                               {new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                             </span>
                           </div>
@@ -363,15 +369,15 @@ export default function AppShell() {
                 </div>
               )}
               {showScrollButton && (
-                <button onClick={() => messageEndRef.current?.scrollIntoView({ behavior: "smooth" })} className="sticky bottom-3 float-right w-9 h-9 rounded-full border border-slate-200 bg-white text-slate-600 shadow-md grid place-items-center" title="Scroll to latest">
+                <button onClick={() => messageEndRef.current?.scrollIntoView({ behavior: "smooth" })} className="workspace-scroll-button sticky bottom-3 float-right w-9 h-9 rounded-full border border-slate-200 bg-white text-slate-600 shadow-md grid place-items-center" title="Scroll to latest" aria-label="Scroll to latest">
                   <ChevronDown size={17} />
                 </button>
               )}
             </div>
 
-            <div className="shrink-0 border-t border-slate-200 bg-white px-3 sm:px-5 py-3">
+            <div className="workspace-composer shrink-0 border-t border-slate-200 bg-white px-3 sm:px-5 py-3">
               {sendError && <p role="alert" className="mb-2 text-xs text-red-600">{sendError}</p>}
-              <form onSubmit={handleSend} className="max-w-3xl mx-auto flex items-end gap-2">
+              <form onSubmit={handleSend} className="workspace-composer__form max-w-3xl mx-auto flex items-end gap-2">
                 <div className="relative flex-1">
                   <textarea
                     value={text}
@@ -385,15 +391,15 @@ export default function AppShell() {
                     rows={1}
                     maxLength={1000}
                     disabled={!conversationReady}
-                    placeholder={chat.connectionStatus !== "Connected" ? "Waiting for connection..." : conversationReady ? "Write a message..." : "Joining conversation..."}
-                    className="block w-full max-h-32 resize-none rounded-xl border border-slate-300 px-4 py-3 pr-16 text-sm outline-none focus:border-indigo-400 focus:ring-3 focus:ring-indigo-100 disabled:bg-slate-50"
+                    placeholder={chat.connectionStatus !== "Connected" ? "Waiting for connection..." : conversationReady ? "Type a message..." : "Joining conversation..."}
+                    className="workspace-composer__input block w-full max-h-32 resize-none rounded-xl border border-slate-300 px-4 py-3 pr-16 text-sm outline-none focus:border-indigo-400 focus:ring-3 focus:ring-indigo-100 disabled:bg-slate-50"
                   />
                   {text.length >= 900 && <span className="absolute right-3 bottom-3 text-[10px] text-slate-400">{text.length}/1000</span>}
                 </div>
                 <button
                   type="submit"
                   disabled={!text.trim() || sending || !conversationReady}
-                  className="w-11 h-11 shrink-0 rounded-xl bg-indigo-600 text-white grid place-items-center shadow-sm hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="workspace-send w-11 h-11 shrink-0 rounded-xl bg-indigo-600 text-white grid place-items-center shadow-sm hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed"
                   title="Send message"
                 >
                   <Send size={18} />
@@ -408,9 +414,9 @@ export default function AppShell() {
 
       {notificationsOpen && (
         <>
-          <button className="fixed inset-0 z-40 bg-slate-950/10" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications" />
-          <aside className="fixed right-0 top-0 z-50 flex h-full w-full max-w-[380px] flex-col border-l border-slate-200 bg-white shadow-xl">
-            <div className="h-[72px] px-5 border-b border-slate-200 flex items-center justify-between">
+          <button className="workspace-overlay fixed inset-0 z-40 bg-slate-950/10" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications" />
+          <aside className="workspace-notifications fixed right-0 top-0 z-50 flex h-full w-full max-w-[380px] flex-col border-l border-slate-200 bg-white shadow-xl">
+            <div className="workspace-notifications__header h-[72px] px-5 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h2 className="font-semibold text-slate-950">Notifications</h2>
                 <p className="mt-0.5 text-xs text-slate-400">Your recent messages</p>
@@ -421,14 +427,15 @@ export default function AppShell() {
                     Mark all as read
                   </button>
                 )}
-                <button onClick={() => setSettingsOpen((value) => !value)} className="w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 grid place-items-center" title="Notification settings"><Settings size={17} /></button>
+                <button onClick={() => setSettingsOpen((value) => !value)} className="workspace-icon-button w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 grid place-items-center" title="Notification settings" aria-label="Notification settings"><Settings size={17} /></button>
+                <button onClick={() => setNotificationsOpen(false)} className="workspace-icon-button w-9 h-9 rounded-lg text-slate-500 hover:bg-slate-100 grid place-items-center" title="Close notifications" aria-label="Close notifications"><X size={17} /></button>
               </div>
             </div>
             {settingsOpen && (
-              <div className="border-b border-slate-200 px-5 py-4 space-y-3">
+              <div className="workspace-notifications__settings border-b border-slate-200 px-5 py-4 space-y-3">
                 <button onClick={notifications.toggleDesktop} className="w-full flex items-center justify-between text-sm">
                   <span className="text-slate-700">Desktop notifications</span>
-                  <span className={`w-9 h-5 rounded-full p-0.5 transition ${notifications.desktopEnabled ? "bg-indigo-600" : "bg-slate-300"}`}>
+                  <span className={`workspace-toggle w-9 h-5 rounded-full p-0.5 transition ${notifications.desktopEnabled ? "bg-indigo-600" : "bg-slate-300"}`}>
                     <span className={`block w-4 h-4 rounded-full bg-white transition ${notifications.desktopEnabled ? "translate-x-4" : ""}`} />
                   </span>
                 </button>
@@ -440,7 +447,7 @@ export default function AppShell() {
                 )}
                 <button onClick={() => notifications.setSoundEnabled((value) => !value)} className="w-full flex items-center justify-between text-sm">
                   <span className="flex items-center gap-2 text-slate-700">{notifications.soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />} Notification sound</span>
-                  <span className={`w-9 h-5 rounded-full p-0.5 transition ${notifications.soundEnabled ? "bg-indigo-600" : "bg-slate-300"}`}>
+                  <span className={`workspace-toggle w-9 h-5 rounded-full p-0.5 transition ${notifications.soundEnabled ? "bg-indigo-600" : "bg-slate-300"}`}>
                     <span className={`block w-4 h-4 rounded-full bg-white transition ${notifications.soundEnabled ? "translate-x-4" : ""}`} />
                   </span>
                 </button>
@@ -451,7 +458,7 @@ export default function AppShell() {
                 <div className="h-full grid place-items-center text-sm text-slate-400">No notifications</div>
               ) : (
                 notifications.notifications.map((item) => (
-                  <button key={item.id} onClick={() => notifications.openConversation(item.conversationId)} className={`w-full rounded-lg px-3 py-3 text-left transition hover:bg-slate-50 ${item.unread ? "bg-indigo-50/50" : ""}`}>
+                  <button key={item.id} onClick={() => notifications.openConversation(item.conversationId)} className={`workspace-notification-item w-full rounded-lg px-3 py-3 text-left transition hover:bg-slate-50 ${item.unread ? "workspace-notification-item--unread bg-indigo-50/50" : ""}`}>
                     <div className="flex items-start gap-3">
                       <span className={`mt-1.5 w-2 h-2 shrink-0 rounded-full ${item.unread ? "bg-indigo-600" : "bg-transparent"}`} />
                       <div className="min-w-0 flex-1">
@@ -475,7 +482,7 @@ export default function AppShell() {
         <>
           <button
             type="button"
-            className="fixed inset-0 z-[70] bg-slate-950/30"
+            className="workspace-overlay fixed inset-0 z-[70] bg-slate-950/30"
             onClick={closeNewChat}
             aria-label="Close new chat dialog"
           />
@@ -483,9 +490,9 @@ export default function AppShell() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="new-chat-title"
-            className="fixed left-1/2 top-1/2 z-[80] flex max-h-[min(620px,calc(100vh-32px))] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            className="workspace-dialog fixed left-1/2 top-1/2 z-[80] flex max-h-[min(620px,calc(100vh-32px))] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
           >
-            <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+            <header className="workspace-dialog__header flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <div>
                 <h2 id="new-chat-title" className="font-semibold text-slate-950">Start a conversation</h2>
                 <p className="mt-1 text-xs text-slate-500">Find someone by name or email.</p>
@@ -493,7 +500,7 @@ export default function AppShell() {
               <button
                 type="button"
                 onClick={closeNewChat}
-                className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="workspace-icon-button grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 aria-label="Close"
               >
                 <X size={18} />
@@ -514,7 +521,7 @@ export default function AppShell() {
                   }}
                   placeholder="Search users"
                   aria-label="Search users"
-                  className="h-11 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-3 focus:ring-indigo-100"
+                  className="workspace-search h-11 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-3 focus:ring-indigo-100"
                 />
               </div>
             </div>
@@ -536,12 +543,12 @@ export default function AppShell() {
                     type="button"
                     disabled={startingUserId !== null}
                     onClick={() => handleStartConversation(user)}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-indigo-50 disabled:cursor-wait disabled:opacity-60"
+                    className="workspace-user-result flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-indigo-50 disabled:cursor-wait disabled:opacity-60"
                   >
                     {user.profilePicture ? (
                       <img src={user.profilePicture} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
                     ) : (
-                      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
+                      <span className="workspace-avatar workspace-avatar--result grid h-11 w-11 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
                         {initials(user.name || user.email || "?")}
                       </span>
                     )}
@@ -560,7 +567,7 @@ export default function AppShell() {
 
       <div className="fixed right-3 top-3 z-[60] flex w-[min(360px,calc(100vw-24px))] flex-col gap-2 sm:right-5 sm:top-5">
         {notifications.toasts.map((toast) => (
-          <div key={toast.toastId} className="toast-enter flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg ring-1 ring-black/[0.03]">
+          <div key={toast.toastId} className="workspace-toast toast-enter flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg ring-1 ring-black/[0.03]">
             <button onClick={() => notifications.openConversation(toast.conversationId)} className="min-w-0 flex-1 text-left" aria-label={`Open ${toast.title} message from ${toast.senderId}`}>
               <div className="flex items-center justify-between gap-3">
                 <p className="truncate text-sm font-semibold text-slate-900">{toast.title}</p>
