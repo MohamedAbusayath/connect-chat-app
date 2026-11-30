@@ -2,8 +2,13 @@ const cors = require("cors");
 const { config } = require("./env");
 
 function getAllowedOrigins() {
-  const origins = new Set([config.corsOrigin || "http://localhost:5173"]);
-  if (!config.corsOrigin) origins.add("http://127.0.0.1:5173");
+  const origins = new Set(config.corsOrigins);
+  if (config.nodeEnv !== "production") {
+    origins.add("http://localhost:5173");
+    origins.add("http://127.0.0.1:5173");
+    origins.add("http://localhost:5174");
+    origins.add("http://127.0.0.1:5174");
+  }
   return origins;
 }
 
