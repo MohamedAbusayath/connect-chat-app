@@ -7,7 +7,8 @@ function getBearer(req) {
 
 function requireAuth(req, res, next) {
   try {
-    req.user = authenticateAccessToken(getBearer(req));
+    const decoded = authenticateAccessToken(getBearer(req));
+    req.user = { ...decoded, userId: decoded.userId || decoded.sub };
     next();
   } catch {
     ApiResponse.error(res, 401, "Invalid or expired access token");

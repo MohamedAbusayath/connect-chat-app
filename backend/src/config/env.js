@@ -55,6 +55,10 @@ const config = Object.freeze({
   accessTokenExpiresIn: process.env.ACCESS_TOKEN_EXPIRES_IN || "15m",
   refreshTokenExpiresIn: process.env.REFRESH_TOKEN_EXPIRES_IN || "7d",
   allowDemoMode: process.env.ALLOW_DEMO_MODE !== "false",
+  cashfreeClientId: process.env.CASHFREE_CLIENT_ID || "",
+  cashfreeClientSecret: process.env.CASHFREE_CLIENT_SECRET || "",
+  cashfreeEnv: (process.env.CASHFREE_ENV || "TEST").toUpperCase(),
+  cashfreeApiVersion: process.env.CASHFREE_API_VERSION || "2025-01-01",
 });
 
 function assertEnvironment() {

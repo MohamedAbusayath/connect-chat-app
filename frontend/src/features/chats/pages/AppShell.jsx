@@ -4,8 +4,11 @@ import {
   Search, Send, Settings, Volume2, VolumeX, Plus, LoaderCircle, Store, Package, User,
 } from "lucide-react"
 import StoresPage from "../../stores/pages/StoresPage"
+import StorefrontPage from "../../stores/pages/StorefrontPage"
 import OrdersPage from "../../orders/pages/OrdersPage"
 import ProfilePage from "../../profile/pages/ProfilePage"
+import SellerOnboardingPage from "../../seller/pages/SellerOnboardingPage"
+import SellerDashboardPage from "../../seller/pages/SellerDashboardPage"
 import { useAuth } from "../../../context/AuthContext"
 import { useChat } from "../../../context/ChatContext"
 import { useNotifications } from "../../../context/NotificationContext"
@@ -37,6 +40,7 @@ export default function AppShell() {
   const [mobileChatOpen, setMobileChatOpen] = useState(false)
   const [newChatOpen, setNewChatOpen] = useState(false)
   const [activeSection, setActiveSection] = useState("chats")
+  const [selectedStore, setSelectedStore] = useState(null)
   const [userSearch, setUserSearch] = useState("")
   const [userResults, setUserResults] = useState([])
   const [userSearchLoading, setUserSearchLoading] = useState(false)
@@ -236,9 +240,31 @@ export default function AppShell() {
         </div>
       </aside>
 
-      {activeSection === "stores" && <StoresPage />}
+      {activeSection === "stores" && !selectedStore && (
+        <StoresPage onOpenStore={(store) => setSelectedStore(store)} />
+      )}
+      {activeSection === "stores" && selectedStore && (
+        <StorefrontPage slug={selectedStore.slug} onBack={() => setSelectedStore(null)} />
+      )}
       {activeSection === "orders" && <OrdersPage />}
-      {activeSection === "profile" && <ProfilePage onLogout={handleLogout} />}
+      {activeSection === "profile" && (
+        <ProfilePage
+          onLogout={handleLogout}
+          onOpenSeller={(hasShop) => setActiveSection(hasShop ? "seller-dashboard" : "seller")}
+        />
+      )}
+      {activeSection === "seller" && (
+        <SellerOnboardingPage
+          onBack={() => setActiveSection("profile")}
+          onOpenDashboard={() => setActiveSection("seller-dashboard")}
+        />
+      )}
+      {activeSection === "seller-dashboard" && (
+        <SellerDashboardPage
+          onBackToChats={() => setActiveSection("chats")}
+          onOpenOnboarding={() => setActiveSection("seller")}
+        />
+      )}
 
       {activeSection === "chats" && (
       <div className="flex-1 min-h-0 flex overflow-hidden">

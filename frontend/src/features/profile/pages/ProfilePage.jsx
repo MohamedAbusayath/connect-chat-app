@@ -1,14 +1,38 @@
-import { LogOut, Mail, ShieldCheck, User, Volume2, VolumeX } from "lucide-react"
+import { useEffect, useState } from "react"
+import { LogOut, Mail, ShieldCheck, Store, User, Volume2, VolumeX } from "lucide-react"
 import { useAuth } from "../../../context/AuthContext"
 import { useNotifications } from "../../../context/NotificationContext"
+import { getMyShopRequest } from "../../seller/services/sellerApi"
 
 function initials(name = "") {
   return String(name).replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "U"
 }
 
-export default function ProfilePage({ onLogout }) {
-  const { session } = useAuth()
+export default function ProfilePage({ onLogout, onOpenSeller }) {
+  const { session, authenticatedFetch } = useAuth()
   const notifications = useNotifications()
+  const [sellerLoading, setSellerLoading] = useState(Boolean(onOpenSeller))
+  const [hasShop, setHasShop] = useState(false)
+  const [sellerError, setSellerError] = useState("")
+
+  useEffect(() => {
+    if (!onOpenSeller) return
+    let active = true
+    async function loadSellerStatus() {
+      setSellerLoading(true)
+      setSellerError("")
+      try {
+        const data = await getMyShopRequest(authenticatedFetch)
+        if (active) setHasShop(Boolean(data?.hasShop))
+      } catch (err) {
+        if (active) setSellerError(err.message || "Unable to check seller status")
+      } finally {
+        if (active) setSellerLoading(false)
+      }
+    }
+    loadSellerStatus()
+    return () => { active = false }
+  }, [authenticatedFetch, onOpenSeller])
 
   const displayName = session?.name || session?.userId || "Authenticated User"
   const userId = session?.userId || ""
@@ -87,6 +111,33 @@ export default function ProfilePage({ onLogout }) {
                 {notifications.soundEnabled ? "Enabled" : "Muted"}
               </button>
             </div>
+          </section>
+        )}
+
+        {onOpenSeller && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
+                  <Store size={18} />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Seller Account</p>
+                  <p className="text-xs text-slate-500">Create or manage your storefront on Connect</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onOpenSeller(hasShop)}
+                disabled={sellerLoading}
+                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-emerald-700 disabled:opacity-60"
+              >
+                {sellerLoading ? "Checking..." : hasShop ? "Manage Shop" : "Become a Seller"}
+              </button>
+            </div>
+            {sellerError && (
+              <p className="mt-2 text-xs text-rose-600">{sellerError}</p>
+            )}
           </section>
         )}
 
