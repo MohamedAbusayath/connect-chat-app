@@ -1,5 +1,5 @@
 const ApiResponse = require("../utils/ApiResponse");
-const { authenticateAccessToken } = require("../services/auth.service");
+const { authenticateAccessToken } = require("../modules/auth/auth.service");
 
 function getBearer(req) {
   return req.headers.authorization?.replace(/^Bearer\s+/i, "") || null;

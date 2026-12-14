@@ -1,4 +1,4 @@
-const { authenticateAccessToken } = require("../services/auth.service");
+const { authenticateAccessToken } = require("../modules/auth/auth.service");
 
 function authenticateSocket(socket, next) {
   try {

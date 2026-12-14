@@ -1,7 +1,7 @@
 const bcrypt = require("bcrypt");
 const crypto = require("node:crypto");
 const jwt = require("jsonwebtoken");
-const models = require("../models");
+const models = require("../../models");
 const ApiError = require("../../utils/ApiError");
 const { config } = require("../../config/env");
 const { TOKEN_ISSUER, TOKEN_AUDIENCE, generateTokenPair } = require("../../utils/tokens");
