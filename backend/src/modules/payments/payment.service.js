@@ -13,24 +13,24 @@ function verifyCashfreeSignature(rawBody, signature, timestamp, secret) {
   return crypto.timingSafeEqual(sigBuf, expBuf);
 }
 
-function createPaymentService({ mongoEnabled, orderService, httpClient = fetch }) {
+function createPaymentService({ mongoEnabled, orderService, httpClient = fetch, cashfreeConfig = config }) {
   const memoryPayments = new Map();
 
   function getBaseUrl() {
-    return config.cashfreeEnv === "PRODUCTION"
+    return cashfreeConfig.cashfreeEnv === "PRODUCTION"
       ? "https://api.cashfree.com/pg"
       : "https://sandbox.cashfree.com/pg";
   }
 
   function getHeaders(idempotencyKey = "") {
-    if (!config.cashfreeClientId || !config.cashfreeClientSecret) {
+    if (!cashfreeConfig.cashfreeClientId || !cashfreeConfig.cashfreeClientSecret) {
       throw new ApiError(503, "Cashfree test credentials are not configured", "PAYMENT_GATEWAY_UNCONFIGURED");
     }
     const headers = {
       "Content-Type": "application/json",
-      "x-api-version": config.cashfreeApiVersion,
-      "x-client-id": config.cashfreeClientId,
-      "x-client-secret": config.cashfreeClientSecret,
+      "x-api-version": cashfreeConfig.cashfreeApiVersion,
+      "x-client-id": cashfreeConfig.cashfreeClientId,
+      "x-client-secret": cashfreeConfig.cashfreeClientSecret,
     };
     if (idempotencyKey) headers["x-idempotency-key"] = idempotencyKey;
     return headers;
@@ -196,7 +196,7 @@ function createPaymentService({ mongoEnabled, orderService, httpClient = fetch }
     async handleWebhook(rawBody, headers = {}) {
       const signature = headers["x-webhook-signature"];
       const timestamp = headers["x-webhook-timestamp"];
-      if (!verifyCashfreeSignature(rawBody, signature, timestamp, config.cashfreeClientSecret)) {
+      if (!verifyCashfreeSignature(rawBody, signature, timestamp, cashfreeConfig.cashfreeClientSecret)) {
         throw new ApiError(401, "Invalid webhook signature", "INVALID_SIGNATURE");
       }
 

@@ -9,14 +9,21 @@ const { createPaymentService } = require("../../src/modules/payments/payment.ser
 function setup(mockFetch) {
   const storeService = createStoreService({ mongoEnabled: false });
   const orderService = createOrderService({ mongoEnabled: false, storeService });
-  const paymentService = createPaymentService({ mongoEnabled: false, orderService, httpClient: mockFetch });
+  const paymentService = createPaymentService({
+    mongoEnabled: false,
+    orderService,
+    httpClient: mockFetch,
+    cashfreeConfig: {
+      cashfreeClientId: "test_id",
+      cashfreeClientSecret: "test_secret",
+      cashfreeEnv: "TEST",
+      cashfreeApiVersion: "2025-01-01",
+    },
+  });
   return { storeService, orderService, paymentService };
 }
 
 test("Cashfree payment session creation, verification, and webhook idempotency", async () => {
-  const origId = config.cashfreeClientId;
-  const origSecret = config.cashfreeClientSecret;
-  Object.assign(config, { cashfreeClientId: "test_id", cashfreeClientSecret: "test_secret" });
 
   let verifyStatus = "PAID";
   const mockFetch = async (_url, opts) => {
@@ -29,8 +36,7 @@ test("Cashfree payment session creation, verification, and webhook idempotency",
     };
   };
 
-  try {
-    const { orderService, paymentService } = setup(mockFetch);
+  const { orderService, paymentService } = setup(mockFetch);
     const onlineOrder = await orderService.createOrderInternal({
       shopId: "shop_1",
       customerId: "cust_1",
@@ -81,7 +87,4 @@ test("Cashfree payment session creation, verification, and webhook idempotency",
     const wh2 = await paymentService.handleWebhook(raw, { "x-webhook-signature": sig, "x-webhook-timestamp": ts });
     assert.equal(wh2.duplicate, true);
     assert.equal(orderService._getMemoryOrder(onlineOrder.id).paymentStatus, "paid");
-  } finally {
-    Object.assign(config, { cashfreeClientId: origId, cashfreeClientSecret: origSecret });
-  }
 });
