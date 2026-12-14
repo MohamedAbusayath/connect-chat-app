@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
   ArrowLeft, Bell, ChevronDown, Circle, Info, LogOut, MessageCircle, X,
-  Search, Send, Settings, Volume2, VolumeX, Plus, LoaderCircle,
+  Search, Send, Settings, Volume2, VolumeX, Plus, LoaderCircle, Store, Package, User,
 } from "lucide-react"
+import StoresPage from "../../stores/pages/StoresPage"
+import OrdersPage from "../../orders/pages/OrdersPage"
+import ProfilePage from "../../profile/pages/ProfilePage"
 import { useAuth } from "../../../context/AuthContext"
 import { useChat } from "../../../context/ChatContext"
 import { useNotifications } from "../../../context/NotificationContext"
@@ -33,6 +36,7 @@ export default function AppShell() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [mobileChatOpen, setMobileChatOpen] = useState(false)
   const [newChatOpen, setNewChatOpen] = useState(false)
+  const [activeSection, setActiveSection] = useState("chats")
   const [userSearch, setUserSearch] = useState("")
   const [userResults, setUserResults] = useState([])
   const [userSearchLoading, setUserSearchLoading] = useState(false)
@@ -165,36 +169,79 @@ export default function AppShell() {
   }
 
   return (
-    <div className="workspace-app h-full flex overflow-hidden bg-white">
-      <aside className="workspace-rail hidden md:flex w-[72px] shrink-0 flex-col items-center border-r border-slate-200 bg-slate-50/80 py-4">
-        <div className="workspace-rail__brand w-10 h-10 rounded-xl bg-indigo-600 text-white grid place-items-center shadow-sm" title="Connect">
+    <div className="workspace-app h-full flex flex-col md:flex-row overflow-hidden bg-white">
+      <aside className="workspace-rail hidden md:flex w-20 shrink-0 flex-col items-center border-r border-slate-200 bg-slate-50/80 py-4">
+        <div className="workspace-rail__brand w-10 h-10 rounded-xl bg-emerald-600 text-white grid place-items-center shadow-sm" title="Connect">
           <MessageCircle size={20} />
         </div>
-        <nav className="workspace-rail__nav mt-8 flex flex-col gap-2" aria-label="Primary navigation">
-          <button className="workspace-rail__item workspace-rail__item--active relative w-10 h-10 rounded-lg bg-white text-indigo-600 shadow-sm border border-slate-200 grid place-items-center" title="Chats" aria-label="Messages">
-            <MessageCircle size={19} />
-          </button>
-          <button onClick={() => setNotificationsOpen(true)} className="workspace-rail__item relative w-10 h-10 rounded-lg text-slate-500 hover:bg-white hover:text-slate-800 grid place-items-center" title="Notifications" aria-label="Notifications">
-            <Bell size={19} />
+        <nav className="workspace-rail__nav mt-6 flex w-full flex-col items-center gap-1.5 px-2" aria-label="Primary navigation">
+          {[
+            { id: "chats", label: "Chats", icon: MessageCircle },
+            { id: "stores", label: "Stores", icon: Store },
+            { id: "orders", label: "Orders", icon: Package },
+            { id: "profile", label: "Profile", icon: User },
+          ].map(({ id, label, icon: Icon }) => {
+            const active = activeSection === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveSection(id)}
+                className={`workspace-rail__item relative flex w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-medium transition ${
+                  active
+                    ? "workspace-rail__item--active bg-emerald-50 text-emerald-700 shadow-sm ring-1 ring-emerald-200"
+                    : "text-slate-500 hover:bg-white hover:text-slate-800"
+                }`}
+                title={label}
+                aria-label={label}
+                aria-current={active ? "page" : undefined}
+              >
+                <Icon size={18} />
+                <span>{label}</span>
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            onClick={() => setNotificationsOpen(true)}
+            className="workspace-rail__item relative mt-2 flex w-full flex-col items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-medium text-slate-500 transition hover:bg-white hover:text-slate-800"
+            title="Notifications"
+            aria-label="Notifications"
+          >
+            <Bell size={18} />
+            <span>Alerts</span>
             {notifications.unreadNotificationCount > 0 && (
-              <span className="absolute -right-1 -top-1 min-w-4 h-4 rounded-full bg-indigo-600 px-1 text-[9px] font-semibold leading-4 text-white">
+              <span className="absolute right-2 top-1 min-w-4 h-4 rounded-full bg-emerald-600 px-1 text-[9px] font-semibold leading-4 text-white">
                 {notifications.unreadNotificationCount > 99 ? "99+" : notifications.unreadNotificationCount}
               </span>
             )}
           </button>
         </nav>
         <div className="workspace-profile mt-auto flex flex-col items-center gap-3">
-          <div className="relative" title={session.userId}>
-            <div className="workspace-profile__avatar w-9 h-9 rounded-full bg-slate-800 text-white grid place-items-center text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setActiveSection("profile")}
+            className="relative"
+            title={session.userId}
+            aria-label="Open profile"
+          >
+            <div className="workspace-profile__avatar w-9 h-9 rounded-full bg-emerald-700 text-white grid place-items-center text-xs font-semibold">
               {initials(session.userId)}
             </div>
             <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-slate-50" />
-          </div>
+          </button>
           <button onClick={handleLogout} className="workspace-rail__item w-9 h-9 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-white grid place-items-center" title="Log out" aria-label="Log out">
             <LogOut size={17} />
           </button>
         </div>
       </aside>
+
+      {activeSection === "stores" && <StoresPage />}
+      {activeSection === "orders" && <OrdersPage />}
+      {activeSection === "profile" && <ProfilePage onLogout={handleLogout} />}
+
+      {activeSection === "chats" && (
+      <div className="flex-1 min-h-0 flex overflow-hidden">
 
       <aside className={`workspace-sidebar ${mobileChatOpen ? "hidden" : "flex"} md:flex w-full md:w-[300px] lg:w-[320px] shrink-0 flex-col border-r border-slate-200 bg-white`}>
         <div className="workspace-sidebar__header h-[72px] flex items-end justify-between px-5 pb-3">
@@ -582,6 +629,39 @@ export default function AppShell() {
           </div>
         ))}
       </div>
+      </div>
+      )}
+
+      {!(activeSection === "chats" && mobileChatOpen) && (
+        <nav
+          className="md:hidden shrink-0 grid grid-cols-4 border-t border-slate-200 bg-white px-2 py-1.5"
+          aria-label="Mobile navigation"
+        >
+          {[
+            { id: "chats", label: "Chats", icon: MessageCircle },
+            { id: "stores", label: "Stores", icon: Store },
+            { id: "orders", label: "Orders", icon: Package },
+            { id: "profile", label: "Profile", icon: User },
+          ].map(({ id, label, icon: Icon }) => {
+            const active = activeSection === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveSection(id)}
+                className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition ${
+                  active ? "text-emerald-600 bg-emerald-50/70" : "text-slate-500"
+                }`}
+                aria-label={label}
+                aria-current={active ? "page" : undefined}
+              >
+                <Icon size={18} />
+                <span>{label}</span>
+              </button>
+            )
+          })}
+        </nav>
+      )}
     </div>
   )
 }
