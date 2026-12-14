@@ -1,10 +1,10 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
-const { requireAuth } = require("../middleware/auth.middleware");
-const { validate } = require("../middleware/validate.middleware");
-const { requireSameOrigin } = require("../config/cors");
-const schemas = require("../validators/schemas");
-const { createAuthController } = require("../controllers/auth.controller");
+const { requireAuth } = require("../../middleware/auth.middleware");
+const { validate } = require("../../middleware/validate.middleware");
+const { requireSameOrigin } = require("../../config/cors");
+const schemas = require("../../validators/schemas");
+const { createAuthController } = require("./auth.controller");
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

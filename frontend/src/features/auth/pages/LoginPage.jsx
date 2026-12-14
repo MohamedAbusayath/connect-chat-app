@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Eye, EyeOff, LockKeyhole, MessageCircle } from "lucide-react"
-import { useAuth } from "../context/AuthContext"
+import { useAuth } from "../../../context/AuthContext"
 import "./LoginPage.css"
 
 export default function LoginPage() {

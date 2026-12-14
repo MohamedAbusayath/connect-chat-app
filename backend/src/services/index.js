@@ -1,7 +1,7 @@
-const { createAuthService } = require("./auth.service");
-const { createConversationService } = require("./conversation.service");
-const { createMessageService } = require("./message.service");
-const { createUserService } = require("./user.service");
+const { createAuthService } = require("../modules/auth/auth.service");
+const { createConversationService } = require("../modules/conversations/conversation.service");
+const { createMessageService } = require("../modules/messages/message.service");
+const { createUserService } = require("../modules/users/user.service");
 
 function createServices({ mongoEnabled, demoStore }) {
   const dependencies = { mongoEnabled, demoStore };

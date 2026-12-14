@@ -1,6 +1,6 @@
-const ApiResponse = require("../utils/ApiResponse");
-const { config } = require("../config/env");
-const logger = require("../utils/logger");
+const ApiResponse = require("../../utils/ApiResponse");
+const { config } = require("../../config/env");
+const logger = require("../../utils/logger");
 
 function getRefreshCookieOptions(nodeEnv = config.nodeEnv) {
   const production = nodeEnv === "production";

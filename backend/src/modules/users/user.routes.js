@@ -1,8 +1,8 @@
 const express = require("express");
-const { requireAuth } = require("../middleware/auth.middleware");
-const { validate } = require("../middleware/validate.middleware");
-const schemas = require("../validators/schemas");
-const { createUserController } = require("../controllers/user.controller");
+const { requireAuth } = require("../../middleware/auth.middleware");
+const { validate } = require("../../middleware/validate.middleware");
+const schemas = require("../../validators/schemas");
+const { createUserController } = require("./user.controller");
 
 function createUserRouter(userService) {
   const router = express.Router();

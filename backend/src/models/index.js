@@ -1,7 +1,7 @@
 module.exports = {
-  User: require("./User"),
-  Conversation: require("./Conversation"),
-  Message: require("./Message"),
-  RefreshSession: require("./RefreshSession"),
-  Notification: require("./Notification"),
+  User: require("../modules/users/User"),
+  Conversation: require("../modules/conversations/Conversation"),
+  Message: require("../modules/messages/Message"),
+  RefreshSession: require("../modules/auth/RefreshSession"),
+  Notification: require("../modules/notifications/Notification"),
 };

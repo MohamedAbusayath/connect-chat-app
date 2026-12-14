@@ -3,11 +3,11 @@ const cookieParser = require("cookie-parser");
 const express = require("express");
 const helmet = require("helmet");
 const { createCorsMiddleware } = require("./config/cors");
-const { createAuthRouter } = require("./routes/auth.routes");
-const { createConversationRouter } = require("./routes/conversation.routes");
-const { createHealthRouter } = require("./routes/health.routes");
-const { createMessageRouter } = require("./routes/message.routes");
-const { createUserRouter } = require("./routes/user.routes");
+const { createAuthRouter } = require("./modules/auth/auth.routes");
+const { createConversationRouter } = require("./modules/conversations/conversation.routes");
+const { createHealthRouter } = require("./modules/health/health.routes");
+const { createMessageRouter } = require("./modules/messages/message.routes");
+const { createUserRouter } = require("./modules/users/user.routes");
 const { errorMiddleware } = require("./middleware/error.middleware");
 
 function createApp({ services, mongoEnabled }) {

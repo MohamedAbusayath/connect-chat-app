@@ -3,10 +3,10 @@ import {
   ArrowLeft, Bell, ChevronDown, Circle, Info, LogOut, MessageCircle, X,
   Search, Send, Settings, Volume2, VolumeX, Plus, LoaderCircle,
 } from "lucide-react"
-import { useAuth } from "../context/AuthContext"
-import { useChat } from "../context/ChatContext"
-import { useNotifications } from "../context/NotificationContext"
-import { searchUsersRequest } from "../services/api"
+import { useAuth } from "../../../context/AuthContext"
+import { useChat } from "../../../context/ChatContext"
+import { useNotifications } from "../../../context/NotificationContext"
+import { searchUsersRequest } from "../../../services/api"
 import "./AppShell.css"
 
 function initials(name = "") {

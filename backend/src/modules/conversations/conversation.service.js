@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const models = require("../models");
-const ApiError = require("../utils/ApiError");
+const ApiError = require("../../utils/ApiError");
 
 function createConversationService({ mongoEnabled, demoStore }) {
   async function listForUser(userId) {

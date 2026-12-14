@@ -1,8 +1,8 @@
 import { AuthProvider, useAuth } from "./context/AuthContext"
 import { NotificationProvider } from "./context/NotificationContext"
 import { ChatProvider } from "./context/ChatContext"
-import LoginPage from "./components/LoginPage"
-import AppShell from "./components/AppShell"
+import LoginPage from "./features/auth/pages/LoginPage"
+import AppShell from "./features/chats/pages/AppShell"
 
 function AppContent() {
   const { session, authReady, authInitializationError, retryAuthInitialization } = useAuth()

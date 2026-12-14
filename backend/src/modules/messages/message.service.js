@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 const models = require("../models");
-const ApiError = require("../utils/ApiError");
+const ApiError = require("../../utils/ApiError");
 
 function createMessageService({ mongoEnabled, demoStore, conversationService }) {
   function toDto(message) {

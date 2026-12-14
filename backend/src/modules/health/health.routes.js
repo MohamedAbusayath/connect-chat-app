@@ -1,5 +1,5 @@
 const express = require("express");
-const { createHealthController } = require("../controllers/health.controller");
+const { createHealthController } = require("./health.controller");
 
 function createHealthRouter(dependencies) {
   const router = express.Router();

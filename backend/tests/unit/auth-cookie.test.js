@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createAuthController, getRefreshCookieOptions } = require("../../src/controllers/auth.controller");
+const { createAuthController, getRefreshCookieOptions } = require("../../src/modules/auth/auth.controller");
 
 test("refresh cookies use cross-site-safe production options", () => {
   assert.deepEqual(getRefreshCookieOptions("production"), {

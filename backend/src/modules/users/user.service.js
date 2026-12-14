@@ -1,5 +1,5 @@
 const models = require("../models");
-const ApiError = require("../utils/ApiError");
+const ApiError = require("../../utils/ApiError");
 
 function createUserService({ mongoEnabled, demoStore }) {
   function publicUser(user) {
