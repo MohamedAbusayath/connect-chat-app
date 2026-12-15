@@ -274,6 +274,36 @@ function createInvoiceService({ mongoEnabled, storeService }) {
         buffer: generateInvoicePdfBuffer(invoice),
       };
     },
+
+    async getCustomerInvoiceByOrder(customerId, orderId) {
+      let invoice = null;
+      if (mongoEnabled) {
+        invoice = await models.Invoice.findOne({ orderId: String(orderId) });
+      } else {
+        for (const inv of memoryInvoices.values()) {
+          if (inv.orderId === String(orderId)) {
+            invoice = inv;
+            break;
+          }
+        }
+      }
+      if (!invoice) throw new ApiError(404, "Invoice not available yet", "INVOICE_NOT_FOUND");
+      if (String(invoice.customerSnapshot?.customerId) !== String(customerId)) {
+        throw new ApiError(403, "You are not authorized to access this invoice", "FORBIDDEN");
+      }
+      if (invoice.status !== "finalized") {
+        throw new ApiError(409, "Invoice is not finalized yet", "INVOICE_NOT_FINALIZED");
+      }
+      return toInvoiceDto(invoice);
+    },
+
+    async generateCustomerPdfByOrder(customerId, orderId) {
+      const invoice = await this.getCustomerInvoiceByOrder(customerId, orderId);
+      return {
+        filename: `${invoice.invoiceNumber}.pdf`,
+        buffer: generateInvoicePdfBuffer(invoice),
+      };
+    },
   };
 }
 

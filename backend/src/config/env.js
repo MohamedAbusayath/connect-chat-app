@@ -59,6 +59,8 @@ const config = Object.freeze({
   cashfreeClientSecret: process.env.CASHFREE_CLIENT_SECRET || "",
   cashfreeEnv: (process.env.CASHFREE_ENV || "TEST").toUpperCase(),
   cashfreeApiVersion: process.env.CASHFREE_API_VERSION || "2025-01-01",
+  paymentExpiryMinutes: Number(process.env.PAYMENT_EXPIRY_MINUTES) || 30,
+  paymentExpiryCheckIntervalMs: Number(process.env.PAYMENT_EXPIRY_CHECK_INTERVAL_MS) || 60000,
 });
 
 function assertEnvironment() {

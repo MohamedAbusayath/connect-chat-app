@@ -5,6 +5,8 @@ import {
 } from "lucide-react"
 import StoresPage from "../../stores/pages/StoresPage"
 import StorefrontPage from "../../stores/pages/StorefrontPage"
+import OrderEventMessage from "../components/OrderEventMessage"
+import OrderTrackingModal from "../components/OrderTrackingModal"
 import OrdersPage from "../../orders/pages/OrdersPage"
 import ProfilePage from "../../profile/pages/ProfilePage"
 import SellerOnboardingPage from "../../seller/pages/SellerOnboardingPage"
@@ -41,6 +43,7 @@ export default function AppShell() {
   const [newChatOpen, setNewChatOpen] = useState(false)
   const [activeSection, setActiveSection] = useState("chats")
   const [selectedStore, setSelectedStore] = useState(null)
+  const [trackingOrderId, setTrackingOrderId] = useState(null)
   const [userSearch, setUserSearch] = useState("")
   const [userResults, setUserResults] = useState([])
   const [userSearchLoading, setUserSearchLoading] = useState(false)
@@ -246,7 +249,7 @@ export default function AppShell() {
       {activeSection === "stores" && selectedStore && (
         <StorefrontPage slug={selectedStore.slug} onBack={() => setSelectedStore(null)} />
       )}
-      {activeSection === "orders" && <OrdersPage />}
+      {activeSection === "orders" && <OrdersPage onBrowseStores={() => setActiveSection("stores")} />}
       {activeSection === "profile" && (
         <ProfilePage
           onLogout={handleLogout}
@@ -422,6 +425,13 @@ export default function AppShell() {
                             <div className="h-px flex-1 bg-slate-100" />
                           </div>
                         )}
+                        {message.messageType === "order_event" ? (
+                          <OrderEventMessage
+                            message={message}
+                            onViewOrders={() => setActiveSection("orders")}
+                            onTrackOrder={(orderId) => setTrackingOrderId(orderId)}
+                          />
+                        ) : (
                         <div className={`flex ${own ? "justify-end" : "justify-start"}`}>
                           <div className={`max-w-[82%] sm:max-w-[70%] ${own ? "items-end" : "items-start"} flex flex-col`}>
                             {!own && !grouped && (
@@ -435,6 +445,7 @@ export default function AppShell() {
                             </span>
                           </div>
                         </div>
+                        )}
                       </div>
                     )
                   })}
@@ -688,6 +699,7 @@ export default function AppShell() {
           })}
         </nav>
       )}
+      <OrderTrackingModal orderId={trackingOrderId} onClose={() => setTrackingOrderId(null)} />
     </div>
   )
 }

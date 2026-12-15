@@ -13,7 +13,7 @@ function verifyCashfreeSignature(rawBody, signature, timestamp, secret) {
   return crypto.timingSafeEqual(sigBuf, expBuf);
 }
 
-function createPaymentService({ mongoEnabled, orderService, httpClient = fetch, cashfreeConfig = config }) {
+function createPaymentService({ mongoEnabled, orderService, messageService, httpClient = fetch, cashfreeConfig = config }) {
   const memoryPayments = new Map();
 
   function getBaseUrl() {
@@ -68,6 +68,15 @@ function createPaymentService({ mongoEnabled, orderService, httpClient = fetch, 
     }
     payment.status = "paid";
     order.paymentStatus = "paid";
+    if (order.conversationId && messageService?.createOrderEventMessage) {
+      messageService.createOrderEventMessage({
+        conversationId: order.conversationId,
+        senderId: String(order.customerId),
+        order,
+        eventType: "payment_verified",
+        eventKey: `order:${String(order._id || order.id)}:payment_verified`,
+      }).catch(() => {});
+    }
   }
 
   return {
@@ -91,13 +100,21 @@ function createPaymentService({ mongoEnabled, orderService, httpClient = fetch, 
 
       const existing = await findPaymentByOrderId(orderId);
       if (existing && existing.status === "pending" && existing.paymentSessionId) {
-        return {
-          providerOrderId: existing.providerOrderId,
-          paymentSessionId: existing.paymentSessionId,
-          amount: existing.amount,
-          currency: existing.currency,
-          env: config.cashfreeEnv,
-        };
+        const isExpired = existing.expiresAt && new Date(existing.expiresAt).getTime() <= Date.now();
+        if (!isExpired) {
+          return {
+            providerOrderId: existing.providerOrderId,
+            paymentSessionId: existing.paymentSessionId,
+            amount: existing.amount,
+            currency: existing.currency,
+            env: cashfreeConfig.cashfreeEnv,
+          };
+        }
+        if (mongoEnabled) {
+          await models.Payment.updateOne({ _id: existing._id, status: "pending" }, { $set: { status: "expired" } });
+        } else {
+          existing.status = "expired";
+        }
       }
 
       const providerOrderId = `cf_${String(order._id || order.id)}_${Date.now()}`;
@@ -122,6 +139,7 @@ function createPaymentService({ mongoEnabled, orderService, httpClient = fetch, 
         throw new ApiError(502, data.message || "Failed to create Cashfree payment session", "CASHFREE_ERROR");
       }
 
+      const expiryMinutes = Number(cashfreeConfig.paymentExpiryMinutes) || 30;
       const paymentRecord = {
         orderId: String(order._id || order.id),
         shopId: String(order.shopId),
@@ -132,6 +150,7 @@ function createPaymentService({ mongoEnabled, orderService, httpClient = fetch, 
         amount,
         currency,
         status: "pending",
+        expiresAt: new Date(Date.now() + expiryMinutes * 60 * 1000),
         processedWebhookEvents: [],
       };
 
@@ -230,6 +249,47 @@ function createPaymentService({ mongoEnabled, orderService, httpClient = fetch, 
         payment.processedWebhookEvents.push(eventId);
       }
       return { received: true };
+    },
+
+    async expireUnpaidPayments(now = new Date()) {
+      const candidates = mongoEnabled
+        ? await models.Payment.find({ status: "pending", expiresAt: { $lte: now } })
+        : [...memoryPayments.values()].filter((p) => p.status === "pending" && p.expiresAt && new Date(p.expiresAt) <= now);
+
+      const results = [];
+      for (const payment of candidates) {
+        const order = await findOrderById(payment.orderId);
+        if (!order || order.paymentMethod !== "online") continue;
+        if (order.paymentStatus === "paid" || payment.status === "paid") continue;
+
+        const response = await httpClient(`${getBaseUrl()}/orders/${encodeURIComponent(payment.providerOrderId)}`, {
+          method: "GET",
+          headers: getHeaders(),
+        });
+        const data = await response.json().catch(() => ({}));
+        const providerStatus = String(data.order_status || "").toUpperCase();
+
+        if (providerStatus === "PAID") {
+          await markOrderPaid(order, payment);
+          results.push({ orderId: payment.orderId, action: "marked_paid" });
+          continue;
+        }
+        if (providerStatus === "ACTIVE") {
+          results.push({ orderId: payment.orderId, action: "still_active" });
+          continue;
+        }
+
+        if (orderService?.cancelExpiredOrderInternal) {
+          await orderService.cancelExpiredOrderInternal(payment.orderId, "Payment session expired");
+        }
+        if (mongoEnabled) {
+          await models.Payment.updateOne({ _id: payment._id, status: "pending" }, { $set: { status: "expired" } });
+        } else if (payment.status === "pending") {
+          payment.status = "expired";
+        }
+        results.push({ orderId: payment.orderId, action: "expired_and_released" });
+      }
+      return { processed: results.length, results };
     },
   };
 }

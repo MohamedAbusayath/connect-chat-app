@@ -48,6 +48,26 @@ function createInvoiceController(invoiceService) {
         return next(error);
       }
     },
+
+    async getCustomerByOrder(req, res, next) {
+      try {
+        const invoice = await invoiceService.getCustomerInvoiceByOrder(req.user.userId, req.params.orderId);
+        return ApiResponse.success(res, { invoice });
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async downloadCustomerPdfByOrder(req, res, next) {
+      try {
+        const { filename, buffer } = await invoiceService.generateCustomerPdfByOrder(req.user.userId, req.params.orderId);
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+        return res.status(200).send(buffer);
+      } catch (error) {
+        return next(error);
+      }
+    },
   };
 }
 

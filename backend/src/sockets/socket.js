@@ -10,6 +10,9 @@ function createSocketServer(httpServer, services) {
   const io = new Server(httpServer, {
     cors: { origin: [...getAllowedOrigins()], credentials: true },
   });
+  if (services?.messages?.setSocketServer) {
+    services.messages.setSocketServer(io);
+  }
   const userSockets = new Map();
   io.use(authenticateSocket);
   io.on("connection", (socket) => {

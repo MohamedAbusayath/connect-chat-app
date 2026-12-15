@@ -18,6 +18,7 @@ function toOrderDto(doc) {
     id: String(plain._id || plain.id),
     shopId: String(plain.shopId),
     customerId: String(plain.customerId),
+    conversationId: plain.conversationId ? String(plain.conversationId) : null,
     orderNumber: plain.orderNumber,
     items: plain.items || [],
     subtotal: plain.subtotal,
@@ -37,7 +38,7 @@ function toOrderDto(doc) {
   };
 }
 
-function createOrderService({ mongoEnabled, storeService, invoiceService, inventoryService, cartService, addressService }) {
+function createOrderService({ mongoEnabled, storeService, invoiceService, inventoryService, cartService, addressService, conversationService, messageService }) {
   const memoryOrders = new Map();
 
   async function requireSellerShop(ownerId) {
@@ -113,6 +114,40 @@ function createOrderService({ mongoEnabled, storeService, invoiceService, invent
       };
       memoryOrders.set(id, created);
       return toOrderDto(created);
+    },
+
+    async listCustomerOrders(customerId, query = {}) {
+      const page = Math.max(1, Number(query.page) || 1);
+      const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+      const cid = String(customerId);
+
+      if (mongoEnabled) {
+        const filter = { customerId: cid };
+        const [items, total] = await Promise.all([
+          models.Order.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+          models.Order.countDocuments(filter),
+        ]);
+        const shopIds = [...new Set(items.map((o) => String(o.shopId)))];
+        const shops = shopIds.length > 0 ? await models.Shop.find({ _id: { $in: shopIds } }).lean() : [];
+        const shopMap = new Map(shops.map((s) => [String(s._id), s.name]));
+        return {
+          items: items.map((o) => ({ ...toOrderDto(o), shopName: shopMap.get(String(o.shopId)) || "Store" })),
+          pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+        };
+      }
+
+      const items = [...memoryOrders.values()]
+        .filter((o) => String(o.customerId) === cid)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      const total = items.length;
+      const paged = items.slice((page - 1) * limit, page * limit);
+      return {
+        items: paged.map((o) => {
+          const shop = storeService?._getMemoryShopById?.(o.shopId);
+          return { ...toOrderDto(o), shopName: shop?.name || "Store" };
+        }),
+        pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+      };
     },
 
     async listSellerOrders(ownerId, query = {}) {
@@ -222,6 +257,15 @@ function createOrderService({ mongoEnabled, storeService, invoiceService, invent
         if (nextStatus === "confirmed" && invoiceService) {
           invoiceService.generateForOrder(order, shop).catch(() => {});
         }
+        if (order.conversationId && messageService?.createOrderEventMessage) {
+          messageService.createOrderEventMessage({
+            conversationId: order.conversationId,
+            senderId: String(ownerId),
+            order,
+            eventType: `order_${nextStatus}`,
+            eventKey: `order:${String(order._id || order.id)}:order_${nextStatus}`,
+          }).catch(() => {});
+        }
         return toOrderDto(order);
       }
 
@@ -233,12 +277,47 @@ function createOrderService({ mongoEnabled, storeService, invoiceService, invent
       if (nextStatus === "confirmed" && invoiceService) {
         invoiceService.generateForOrder(order, shop).catch(() => {});
       }
+      if (order.conversationId && messageService?.createOrderEventMessage) {
+        messageService.createOrderEventMessage({
+          conversationId: order.conversationId,
+          senderId: String(ownerId),
+          order,
+          eventType: `order_${nextStatus}`,
+          eventKey: `order:${String(order._id || order.id)}:order_${nextStatus}`,
+        }).catch(() => {});
+      }
       return toOrderDto(order);
     },
 
     async getOrderHistory(ownerId, orderId) {
       const order = await this.getSellerOrder(ownerId, orderId);
       return { items: order.statusHistory || [] };
+    },
+
+    async getCustomerOrderTracking(customerId, orderId) {
+      const order = await findById(orderId);
+      if (!order) throw new ApiError(404, "Order not found", "ORDER_NOT_FOUND");
+      if (String(order.customerId) !== String(customerId)) {
+        throw new ApiError(403, "You are not authorized to track this order", "FORBIDDEN");
+      }
+      return {
+        id: String(order._id || order.id),
+        orderNumber: order.orderNumber,
+        orderStatus: order.orderStatus,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        tracking: order.tracking || {},
+        statusHistory: order.statusHistory || [],
+        items: (order.items || []).map((i) => ({
+          productName: i.productName,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+          lineTotal: i.lineTotal,
+        })),
+        totalAmount: order.totalAmount,
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+      };
     },
 
     async getCheckoutSummary(customerId, shopId) {
@@ -281,10 +360,22 @@ function createOrderService({ mongoEnabled, storeService, invoiceService, invent
         imageUrl: i.imageUrl,
       }));
 
+      let conversationId = null;
+      if (conversationService && storeService) {
+        const shop = mongoEnabled
+          ? await models.Shop.findById(cart.shopId).lean()
+          : storeService._getMemoryShopById?.(cart.shopId);
+        if (shop?.ownerId && String(shop.ownerId) !== String(customerId)) {
+          const conv = await conversationService.createOrFindDirect(String(customerId), String(shop.ownerId)).catch(() => null);
+          if (conv?.id || conv?._id) conversationId = String(conv.id || conv._id);
+        }
+      }
+
       const order = await this.createOrderInternal({
         shopId: cart.shopId,
         customerId: String(customerId),
-        idempotencyKey: idempotencyKey || null,
+        conversationId,
+        ...(idempotencyKey ? { idempotencyKey } : {}),
         items: orderItems,
         subtotal: cart.subtotal,
         discount: 0,
@@ -302,7 +393,50 @@ function createOrderService({ mongoEnabled, storeService, invoiceService, invent
       });
 
       await cartService.clearCart(customerId, shopId);
+      if (conversationId && messageService?.createOrderEventMessage) {
+        messageService.createOrderEventMessage({
+          conversationId,
+          senderId: String(customerId),
+          order,
+          eventType: "order_placed",
+          eventKey: `order:${order.id}:order_placed`,
+        }).catch(() => {});
+      }
       return order;
+    },
+
+    async cancelExpiredOrderInternal(orderId, reason = "Payment session expired") {
+      const order = await findById(orderId);
+      if (!order) return null;
+      if (order.paymentMethod !== "online" || order.paymentStatus === "paid") return toOrderDto(order);
+      if (order.orderStatus === "cancelled" || order.stockState !== "reserved") return toOrderDto(order);
+
+      const items = order.items || [];
+      if (inventoryService && items.length > 0) {
+        await inventoryService.releaseReservedOrderItems(String(order.shopId), items, "system", String(order._id || order.id));
+      }
+
+      const historyEntry = {
+        previousStatus: order.orderStatus,
+        newStatus: "cancelled",
+        actorId: "system",
+        reason,
+        createdAt: new Date(),
+      };
+
+      if (mongoEnabled) {
+        order.orderStatus = "cancelled";
+        order.stockState = "released";
+        order.statusHistory.push(historyEntry);
+        await order.save();
+        return toOrderDto(order);
+      }
+
+      order.orderStatus = "cancelled";
+      order.stockState = "released";
+      order.statusHistory.push(historyEntry);
+      order.updatedAt = new Date().toISOString();
+      return toOrderDto(order);
     },
   };
 }

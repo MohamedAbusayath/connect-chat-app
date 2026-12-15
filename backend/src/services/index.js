@@ -24,9 +24,9 @@ function createServices({ mongoEnabled, demoStore }) {
   const invoices = createInvoiceService({ ...dependencies, storeService: stores });
   const addresses = createAddressService(dependencies);
   const cart = createCartService({ ...dependencies, storeService: stores, productService: products, inventoryService: inventory });
-  const orders = createOrderService({ ...dependencies, storeService: stores, invoiceService: invoices, inventoryService: inventory, cartService: cart, addressService: addresses });
+  const orders = createOrderService({ ...dependencies, storeService: stores, invoiceService: invoices, inventoryService: inventory, cartService: cart, addressService: addresses, conversationService: conversations, messageService: messages });
   const reviews = createReviewService({ ...dependencies, storeService: stores, orderService: orders });
-  const payments = createPaymentService({ ...dependencies, orderService: orders });
+  const payments = createPaymentService({ ...dependencies, orderService: orders, messageService: messages });
   return { auth, users, conversations, messages, stores, products, inventory, orders, invoices, reviews, cart, addresses, payments };
 }
 

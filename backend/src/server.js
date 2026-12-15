@@ -5,6 +5,7 @@ const { connectDatabase, mongoose } = require("./config/database");
 const { createServices } = require("./services");
 const { DemoStore } = require("./services/demoStore");
 const { createSocketServer } = require("./sockets/socket");
+const { startPaymentExpiryScheduler } = require("./modules/payments/payment.scheduler");
 const logger = require("./utils/logger");
 
 async function start() {
@@ -20,7 +21,20 @@ async function start() {
       await connectDatabase();
       mongoEnabled = true;
       logger.info("Storage mode: MongoDB persistent");
-      mongoose.connection.on("disconnected", () => logger.error("MongoDB connection lost"));
+      mongoose.connection.on("disconnected", () => {
+        logger.error("MongoDB connection lost", { readyState: mongoose.connection.readyState });
+      });
+      mongoose.connection.on("reconnected", () => {
+        logger.info("MongoDB reconnected", { readyState: mongoose.connection.readyState });
+      });
+      mongoose.connection.on("error", (err) => {
+        logger.error("MongoDB connection error", {
+          name: err?.name || "MongoError",
+          message: err?.message || "Unknown connection error",
+          code: err?.code || "UNKNOWN",
+          readyState: mongoose.connection.readyState,
+        });
+      });
     } catch (error) {
       logger.error("MongoDB connection failed; refusing to start persistent application", {
         error: error.name || "ConnectionError",
@@ -43,7 +57,14 @@ async function start() {
   });
   logger.info(`Server running on port ${config.port}`);
 
+  const paymentExpiryScheduler = startPaymentExpiryScheduler({
+    paymentService: services.payments,
+    intervalMs: config.paymentExpiryCheckIntervalMs,
+    logger,
+  });
+
   async function shutdown() {
+    paymentExpiryScheduler.stop();
     await new Promise((resolve) => io.close(resolve));
     if (mongoose.connection.readyState) await mongoose.disconnect();
     process.exit(0);

@@ -8,6 +8,8 @@ function createInvoiceRouter(invoiceService) {
   const router = express.Router();
   const controller = createInvoiceController(invoiceService);
 
+  router.get("/order/:orderId", requireAuth, controller.getCustomerByOrder);
+  router.get("/order/:orderId/pdf", requireAuth, controller.downloadCustomerPdfByOrder);
   router.get("/", requireAuth, controller.list);
   router.get("/:invoiceId", requireAuth, controller.getOne);
   router.patch("/:invoiceId", requireAuth, validate(updateInvoiceSchema), controller.update);

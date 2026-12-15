@@ -32,8 +32,9 @@ const statusHistorySchema = new mongoose.Schema({
 const orderSchema = new mongoose.Schema({
   shopId: { type: String, required: true, index: true },
   customerId: { type: String, required: true, index: true },
+  conversationId: { type: String, default: null, index: true },
   orderNumber: { type: String, required: true, unique: true, trim: true },
-  idempotencyKey: { type: String, default: null },
+  idempotencyKey: { type: String, trim: true },
   items: { type: [orderItemSchema], required: true },
   subtotal: { type: Number, required: true, min: 0 },
   discount: { type: Number, default: 0, min: 0 },
@@ -63,7 +64,10 @@ const orderSchema = new mongoose.Schema({
 orderSchema.index({ shopId: 1, createdAt: -1 });
 orderSchema.index({ customerId: 1, createdAt: -1 });
 orderSchema.index({ shopId: 1, orderStatus: 1 });
-orderSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
+orderSchema.index(
+  { idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: "string" } } },
+);
 
 module.exports = mongoose.model("Order", orderSchema);
 module.exports.ORDER_STATUSES = ORDER_STATUSES;

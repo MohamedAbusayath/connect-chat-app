@@ -9,7 +9,8 @@ const paymentSchema = new mongoose.Schema({
   paymentSessionId: { type: String, default: "" },
   amount: { type: Number, required: true, min: 0 },
   currency: { type: String, default: "INR" },
-  status: { type: String, enum: ["pending", "paid", "failed"], default: "pending", index: true },
+  status: { type: String, enum: ["pending", "paid", "failed", "expired"], default: "pending", index: true },
+  expiresAt: { type: Date, default: null, index: true },
   processedWebhookEvents: { type: [String], default: [] },
 }, { timestamps: true });
 

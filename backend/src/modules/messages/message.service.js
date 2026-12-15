@@ -124,7 +124,67 @@ function createMessageService({ mongoEnabled, demoStore, conversationService }) 
     return { message: toDto(saved), duplicate: false };
   }
 
-  return { list, createRest, createFromSocket };
+  let socketServer = null;
+
+  function setSocketServer(io) {
+    socketServer = io;
+  }
+
+  async function createOrderEventMessage({ conversationId, senderId, order, eventType, eventKey }) {
+    if (!conversationId) return null;
+    const summaryText = `Order ${order.orderNumber}: ${eventType.replace(/_/g, " ")} ($${Number(order.totalAmount).toFixed(2)})`;
+    const orderEvent = {
+      orderId: String(order.id || order._id),
+      eventType,
+      eventKey,
+      snapshot: {
+        orderNumber: order.orderNumber,
+        itemCount: (order.items || []).reduce((s, i) => s + Number(i.quantity || 0), 0),
+        firstItemName: order.items?.[0]?.productName || "",
+        totalAmount: order.totalAmount,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        orderStatus: order.orderStatus,
+      },
+    };
+
+    let dto = null;
+    if (!mongoEnabled) {
+      const list = demoStore?.messages?.get(String(conversationId)) || [];
+      const existing = list.find((m) => m.orderEvent?.eventKey === eventKey);
+      if (existing) return { message: existing, duplicate: true };
+      const msg = demoStore
+        ? demoStore.addMessage(conversationId, senderId, summaryText, eventKey)
+        : {
+          id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          conversationId: String(conversationId),
+          senderId: String(senderId),
+          content: summaryText,
+          createdAt: new Date().toISOString(),
+        };
+      msg.messageType = "order_event";
+      msg.orderEvent = orderEvent;
+      dto = msg;
+    } else {
+      const existing = await models.Message.findOne({ "orderEvent.eventKey": eventKey });
+      if (existing) return { message: toDto(existing), duplicate: true };
+      const saved = await models.Message.create({
+        conversationId,
+        senderId,
+        content: summaryText,
+        messageType: "order_event",
+        orderEvent,
+      });
+      dto = toDto(saved);
+    }
+
+    if (socketServer) {
+      socketServer.to(`conversation:${conversationId}`).emit("new_message", dto);
+    }
+    return { message: dto, duplicate: false };
+  }
+
+  return { list, createRest, createFromSocket, setSocketServer, createOrderEventMessage };
 }
 
 module.exports = { createMessageService };
