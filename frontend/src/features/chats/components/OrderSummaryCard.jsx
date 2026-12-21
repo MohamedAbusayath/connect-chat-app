@@ -9,7 +9,9 @@ export default function OrderSummaryCard({ snapshot, onViewOrders, onTrackOrder 
           <Package size={13} className="text-emerald-600" />
           {snapshot.orderNumber}
         </span>
-        <span className="font-semibold text-emerald-700">${Number(snapshot.totalAmount || 0).toFixed(2)}</span>
+        <span className="font-semibold text-emerald-700">
+          {new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(snapshot.totalAmount || 0))}
+        </span>
       </div>
       {snapshot.firstItemName && (
         <p className="text-slate-500">

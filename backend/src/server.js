@@ -3,19 +3,25 @@ const { createApp } = require("./app");
 const { assertEnvironment, config } = require("./config/env");
 const { connectDatabase, mongoose } = require("./config/database");
 const { createServices } = require("./services");
-const { DemoStore } = require("./services/demoStore");
 const { createSocketServer } = require("./sockets/socket");
 const { startPaymentExpiryScheduler } = require("./modules/payments/payment.scheduler");
 const logger = require("./utils/logger");
+const { connectRabbitMQ, closeRabbitMQ } = require("./config/rabbitmq");
+const { setupRabbitMQTopology } = require("./messaging/topology");
+const { ProcessedEvent } = require("./models/ProcessedEvent");
+const { createIdempotencyService } = require("./messaging/idempotency.service");
+const { createNotificationConsumer } = require("./messaging/consumers/notification.consumer");
+const { createChatEventConsumer } = require("./messaging/consumers/chat-event.consumer");
+const { createInvoiceConsumer } = require("./messaging/consumers/invoice.consumer");
+const { createPaymentReconcileConsumer } = require("./messaging/consumers/payment-reconcile.consumer");
 
 async function start() {
   assertEnvironment();
-  const demoStore = new DemoStore();
+
   let mongoEnabled = false;
 
   if (!config.mongoUri) {
-    await demoStore.seed();
-    logger.warn("Storage mode: demo memory (development/test only; data is not persistent)");
+
   } else {
     try {
       await connectDatabase();
@@ -40,16 +46,45 @@ async function start() {
         error: error.name || "ConnectionError",
         code: error.code || "UNKNOWN",
       });
-      await mongoose.disconnect().catch(() => {});
+      await mongoose.disconnect().catch(() => { });
       process.exitCode = 1;
       return null;
     }
   }
 
-  const services = createServices({ mongoEnabled, demoStore });
+  let rabbitmq = null;
+
+  if (config.rabbitmqEnabled) {
+    rabbitmq = await connectRabbitMQ();
+
+    await setupRabbitMQTopology(rabbitmq.publisherChannel);
+  }
+
+  const services = createServices({ mongoEnabled, rabbitmq });
   const app = createApp({ services, mongoEnabled });
   const server = http.createServer(app);
   const io = createSocketServer(server, services);
+
+  const consumers = [];
+  if (rabbitmq) {
+    const idempotencyService = createIdempotencyService({ ProcessedEvent });
+    const sharedOpts = {
+      consumerChannel: rabbitmq.consumerChannel,
+      publisherChannel: rabbitmq.publisherChannel,
+      idempotencyService,
+      maxRetries: config.rabbitmqMaxRetries,
+      logger,
+    };
+    consumers.push(
+      createNotificationConsumer({ ...sharedOpts, io }),
+      createChatEventConsumer({ ...sharedOpts, messageService: services.messages }),
+      createInvoiceConsumer({ ...sharedOpts, invoiceService: services.invoices }),
+      createPaymentReconcileConsumer({ ...sharedOpts, paymentService: services.payments })
+    );
+    for (const consumer of consumers) {
+      await consumer.start();
+    }
+  }
 
   await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -65,8 +100,12 @@ async function start() {
 
   async function shutdown() {
     paymentExpiryScheduler.stop();
+    for (const consumer of consumers) {
+      await consumer.stop().catch(() => {});
+    }
     await new Promise((resolve) => io.close(resolve));
     if (mongoose.connection.readyState) await mongoose.disconnect();
+    if (rabbitmq) await closeRabbitMQ();
     process.exit(0);
   }
   process.once("SIGINT", shutdown);

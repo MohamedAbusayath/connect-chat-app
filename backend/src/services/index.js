@@ -12,8 +12,8 @@ const { createCartService } = require("../modules/cart/cart.service");
 const { createAddressService } = require("../modules/addresses/address.service");
 const { createPaymentService } = require("../modules/payments/payment.service");
 
-function createServices({ mongoEnabled, demoStore }) {
-  const dependencies = { mongoEnabled, demoStore };
+function createServices({ mongoEnabled, rabbitmq  }) {
+  const dependencies = { mongoEnabled, rabbitmq };
   const users = createUserService(dependencies);
   const auth = createAuthService({ ...dependencies, userService: users });
   const conversations = createConversationService(dependencies);

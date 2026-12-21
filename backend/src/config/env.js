@@ -61,6 +61,9 @@ const config = Object.freeze({
   cashfreeApiVersion: process.env.CASHFREE_API_VERSION || "2025-01-01",
   paymentExpiryMinutes: Number(process.env.PAYMENT_EXPIRY_MINUTES) || 30,
   paymentExpiryCheckIntervalMs: Number(process.env.PAYMENT_EXPIRY_CHECK_INTERVAL_MS) || 60000,
+  rabbitmqEnabled: process.env.RABBITMQ_ENABLED === "true",
+  rabbitmqUrl: process.env.RABBITMQ_URL || "",
+  rabbitmqPrefetch: Number(process.env.RABBITMQ_PREFETCH) || 10,
 });
 
 function assertEnvironment() {

@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react"
-import { LogOut, Mail, ShieldCheck, Store, User, Volume2, VolumeX } from "lucide-react"
+import { useCallback, useEffect, useState } from "react"
+import { Camera, LogOut, Mail, Save, ShieldCheck, Store, Trash2, User, Volume2, VolumeX } from "lucide-react"
 import { useAuth } from "../../../context/AuthContext"
 import { useNotifications } from "../../../context/NotificationContext"
 import { getMyShopRequest } from "../../seller/services/sellerApi"
+
+const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:5000" : "")).replace(/\/+$/, "")
 
 function initials(name = "") {
   return String(name).replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "U"
@@ -14,6 +16,35 @@ export default function ProfilePage({ onLogout, onOpenSeller }) {
   const [sellerLoading, setSellerLoading] = useState(Boolean(onOpenSeller))
   const [hasShop, setHasShop] = useState(false)
   const [sellerError, setSellerError] = useState("")
+
+  const [profile, setProfile] = useState(null)
+  const [displayName, setDisplayName] = useState("")
+  const [username, setUsername] = useState("")
+  const [profileImage, setProfileImage] = useState("")
+  const [editingPhoto, setEditingPhoto] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveMessage, setSaveMessage] = useState("")
+  const [saveError, setSaveError] = useState("")
+
+  const loadProfile = useCallback(async () => {
+    try {
+      const res = await authenticatedFetch(`${API_URL}/api/users/me`)
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.data) {
+        const u = data.data
+        setProfile(u)
+        setDisplayName(u.displayName || u.name || "")
+        setUsername(u.username || "")
+        setProfileImage(u.profileImage || u.profilePicture || "")
+      }
+    } catch {
+      // Fallback to session info if profile fetch fails
+    }
+  }, [authenticatedFetch])
+
+  useEffect(() => {
+    loadProfile()
+  }, [loadProfile])
 
   useEffect(() => {
     if (!onOpenSeller) return
@@ -34,9 +65,58 @@ export default function ProfilePage({ onLogout, onOpenSeller }) {
     return () => { active = false }
   }, [authenticatedFetch, onOpenSeller])
 
-  const displayName = session?.name || session?.userId || "Authenticated User"
-  const userId = session?.userId || ""
-  const email = session?.email || ""
+  async function handleSaveProfile(e) {
+    e.preventDefault()
+    setSaving(true)
+    setSaveError("")
+    setSaveMessage("")
+    try {
+      const payload = {
+        displayName: displayName.trim(),
+        profileImage: profileImage.trim(),
+      }
+      if (username.trim()) payload.username = username.trim().toLowerCase()
+      const res = await authenticatedFetch(`${API_URL}/api/users/me`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.message || "Unable to update profile")
+      setProfile(data.data)
+      setSaveMessage("Profile updated.")
+      setEditingPhoto(false)
+    } catch (err) {
+      setSaveError(err.message || "Unable to update profile")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleRemovePhoto() {
+    setProfileImage("")
+    setSaving(true)
+    setSaveError("")
+    try {
+      const res = await authenticatedFetch(`${API_URL}/api/users/me`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profileImage: "" }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.message || "Unable to remove photo")
+      setProfile(data.data)
+      setSaveMessage("Profile photo removed.")
+    } catch (err) {
+      setSaveError(err.message || "Unable to remove photo")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const shownName = profile?.displayName || profile?.name || session?.name || "Connect User"
+  const shownUsername = profile?.username ? `@${profile.username}` : ""
+  const email = profile?.email || session?.email || ""
   const hasSoundToggle = typeof notifications?.soundEnabled === "boolean" && typeof notifications?.toggleSound === "function"
 
   return (
@@ -44,44 +124,111 @@ export default function ProfilePage({ onLogout, onOpenSeller }) {
       <div className="mx-auto max-w-xl space-y-5">
         <header>
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">Profile</h1>
-          <p className="mt-1 text-sm text-slate-500">Your account and notification preferences.</p>
+          <p className="mt-1 text-sm text-slate-500">Your account, photo, and notification preferences.</p>
         </header>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
           <div className="flex items-center gap-4">
-            <div className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-emerald-600 text-base font-semibold text-white">
-              {initials(displayName)}
+            <div className="relative shrink-0">
+              <div className="h-16 w-16 rounded-full bg-emerald-600 text-white grid place-items-center text-base font-semibold overflow-hidden">
+                {profileImage ? (
+                  <img src={profileImage} alt={shownName} className="h-full w-full object-cover" />
+                ) : (
+                  initials(shownName)
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingPhoto((v) => !v)}
+                aria-label="Edit profile photo"
+                className="absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:text-emerald-600"
+              >
+                <Camera size={13} />
+              </button>
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-lg font-semibold text-slate-900">{displayName}</h2>
+              <h2 className="truncate text-lg font-semibold text-slate-900">{shownName}</h2>
+              {shownUsername && <p className="text-xs font-medium text-emerald-700">{shownUsername}</p>}
               {email && (
-                <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm text-slate-500">
-                  <Mail size={14} className="shrink-0 text-slate-400" />
+                <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-500">
+                  <Mail size={13} className="shrink-0 text-slate-400" />
                   <span className="truncate">{email}</span>
                 </p>
               )}
             </div>
           </div>
 
-          <div className="mt-6 divide-y divide-slate-100 border-t border-slate-100 text-sm">
-            <div className="flex items-center justify-between py-3">
-              <span className="flex items-center gap-2 text-slate-500">
-                <User size={15} className="text-slate-400" />
-                User ID
-              </span>
-              <span className="font-medium text-slate-800">{userId || "—"}</span>
+          <form onSubmit={handleSaveProfile} className="space-y-3 border-t border-slate-100 pt-4">
+            {saveError && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{saveError}</p>}
+            {saveMessage && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{saveMessage}</p>}
+
+            {editingPhoto && (
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-slate-700">Profile Photo URL (https://...)</label>
+                <div className="flex gap-2">
+                  <input
+                    type="url"
+                    value={profileImage}
+                    onChange={(e) => setProfileImage(e.target.value)}
+                    placeholder="https://example.com/avatar.jpg"
+                    className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                  />
+                  {profileImage && (
+                    <button
+                      type="button"
+                      onClick={handleRemovePhoto}
+                      disabled={saving}
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 px-3 py-1.5 text-xs text-rose-600 hover:bg-rose-50"
+                    >
+                      <Trash2 size={12} />
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Display Name</label>
+                <input
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Username</label>
+                <input
+                  minLength={3}
+                  maxLength={40}
+                  pattern="^[a-z0-9_]+$"
+                  placeholder="lowercase_username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                />
+              </div>
             </div>
-            <div className="flex items-center justify-between py-3">
-              <span className="flex items-center gap-2 text-slate-500">
-                <ShieldCheck size={15} className="text-emerald-600" />
-                Session Status
+
+            <div className="flex items-center justify-between pt-1">
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                <ShieldCheck size={14} className="text-emerald-600" />
+                Active Session
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Active
-              </span>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                <Save size={13} />
+                {saving ? "Saving..." : "Save Profile"}
+              </button>
             </div>
-          </div>
+          </form>
         </section>
 
         {hasSoundToggle && (
@@ -135,9 +282,7 @@ export default function ProfilePage({ onLogout, onOpenSeller }) {
                 {sellerLoading ? "Checking..." : hasShop ? "Manage Shop" : "Become a Seller"}
               </button>
             </div>
-            {sellerError && (
-              <p className="mt-2 text-xs text-rose-600">{sellerError}</p>
-            )}
+            {sellerError && <p className="mt-2 text-xs text-rose-600">{sellerError}</p>}
           </section>
         )}
 

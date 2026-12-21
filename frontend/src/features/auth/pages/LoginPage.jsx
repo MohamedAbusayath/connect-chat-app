@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { Eye, EyeOff, LockKeyhole, MessageCircle } from "lucide-react"
+import { Eye, EyeOff, LoaderCircle, MessageCircle } from "lucide-react"
 import { useAuth } from "../../../context/AuthContext"
-import "./LoginPage.css"
+import AuthBrandSection from "../components/AuthBrandSection"
 
 export default function LoginPage() {
   const { login, register, loginError, loggingIn } = useAuth()
@@ -33,122 +33,208 @@ export default function LoginPage() {
     setFormError("")
   }
 
+  const activeError = formError || loginError
+
   return (
-    <main className="auth-page">
-      <section className="auth-story" aria-label="About Connect">
-        <div className="auth-story__shape auth-story__shape--orbit" aria-hidden="true" />
-        <div className="auth-story__shape auth-story__shape--wash" aria-hidden="true" />
+    <main className="relative min-h-full w-full bg-stone-50 flex items-center justify-center px-4 py-8 sm:px-6 lg:px-10 overflow-x-hidden">
+      {/* Subtle organic background shapes */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div className="absolute -top-24 -left-24 h-80 w-80 rounded-full bg-emerald-100/50 blur-3xl" />
+        <div className="absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-emerald-50/80 blur-3xl" />
+      </div>
 
-        <div className="auth-brand">
-          <span className="auth-brand__mark">
-            <MessageCircle size={21} strokeWidth={2.2} />
-          </span>
-          <span>Connect</span>
-        </div>
+      <div className="relative w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        {/* Left Brand Section (Desktop & Tablet) */}
+        <section className="hidden md:flex lg:col-span-6 flex-col space-y-6" aria-label="Connect overview">
+          <AuthBrandSection />
+        </section>
 
-        <div className="auth-story__copy">
-          <p className="auth-eyebrow"><span />REALTIME MESSAGING</p>
-          <h1>Conversations that stay in sync.</h1>
-          <p className="auth-story__description">
-            Connect with people. Share messages. Stay connected in real time.
-          </p>
-        </div>
-
-        <div className="auth-illustration" aria-hidden="true">
-          <div className="auth-message-card">
-            <div className="auth-message-card__header">
-              <span className="auth-avatar">J</span>
-              <span className="auth-contact">
-                <strong>Jamie</strong>
-                <small><span />Online now</small>
-              </span>
-              <MessageCircle className="auth-message-card__icon" size={18} />
+        {/* Right Authentication Card */}
+        <section className="lg:col-span-6 w-full max-w-[420px] mx-auto space-y-5">
+          {/* Compact Mobile Branding */}
+          <div className="flex md:hidden items-center justify-center gap-2.5">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-700 text-white shadow-sm">
+              <MessageCircle size={18} />
             </div>
-            <div className="auth-bubble auth-bubble--incoming">Made it! See you soon</div>
-            <div className="auth-bubble auth-bubble--outgoing">Perfect, talk soon</div>
-            <div className="auth-message-card__time">Delivered · 9:41</div>
+            <span className="text-lg font-bold tracking-tight text-stone-900">Connect</span>
           </div>
-        </div>
 
-        <p className="auth-story__footer">
-          <LockKeyhole size={15} strokeWidth={1.8} />
-          Your conversations, connected in the moment.
-        </p>
-      </section>
+          <div className="rounded-2xl border border-stone-200/90 bg-white p-6 sm:p-7 shadow-sm space-y-5">
+            {/* Sign In / Create Account Tabs */}
+            <div className="grid grid-cols-2 rounded-xl bg-stone-100 p-1 text-xs font-medium" role="tablist" aria-label="Authentication mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "login"}
+                onClick={() => switchMode("login")}
+                className={`rounded-lg py-2 transition ${
+                  mode === "login" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-800"
+                }`}
+              >
+                Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "register"}
+                onClick={() => switchMode("register")}
+                className={`rounded-lg py-2 transition ${
+                  mode === "register" ? "bg-white text-stone-900 shadow-sm" : "text-stone-500 hover:text-stone-800"
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
 
-      <section className="auth-panel">
-        <div className="auth-card">
-          <div className="auth-card__intro">
-            <span className="auth-card__mark">
-              <MessageCircle size={20} strokeWidth={2.1} />
-            </span>
-            <p className="auth-card__eyebrow">{mode === "login" ? "WELCOME TO CONNECT" : "GET STARTED"}</p>
-            <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
-            <p className="auth-card__subtitle">
-              {mode === "login" ? "Hey! Good to see you again" : "Set up a profile and start messaging."}
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight text-stone-900">
+                {mode === "login" ? "Welcome back" : "Create your account"}
+              </h2>
+              <p className="mt-1 text-xs text-stone-500">
+                {mode === "login"
+                  ? "Sign in to your chats, stores, and orders."
+                  : "One account to chat, shop, or open your store."}
+              </p>
+            </div>
+
+            <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+              {mode === "login" ? (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-stone-700" htmlFor="login-userid">
+                    Email or Username
+                  </label>
+                  <input
+                    id="login-userid"
+                    type="text"
+                    value={userId}
+                    onChange={(e) => setUserId(e.target.value)}
+                    placeholder="you@example.com or @username"
+                    autoComplete="username"
+                    required
+                    disabled={loggingIn}
+                    className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-stone-700" htmlFor="reg-name">
+                      Full Name
+                    </label>
+                    <input
+                      id="reg-name"
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Your full name"
+                      autoComplete="name"
+                      required
+                      disabled={loggingIn}
+                      className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-stone-700" htmlFor="reg-email">
+                      Email Address
+                    </label>
+                    <input
+                      id="reg-email"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      required
+                      disabled={loggingIn}
+                      className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-medium text-stone-700" htmlFor="auth-password">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={mode === "login" ? "Enter your password" : "Minimum 8 characters"}
+                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                    required
+                    disabled={loggingIn}
+                    className="h-11 w-full rounded-xl border border-stone-300 bg-white pl-3.5 pr-10 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute inset-y-0 right-0 grid w-10 place-items-center text-stone-400 hover:text-stone-700"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              {mode === "register" ? (
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-stone-700" htmlFor="reg-confirm">
+                    Confirm Password
+                  </label>
+                  <input
+                    id="reg-confirm"
+                    type={showPassword ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter your password"
+                    autoComplete="new-password"
+                    required
+                    disabled={loggingIn}
+                    className="h-11 w-full rounded-xl border border-stone-300 bg-white px-3.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/15"
+                  />
+                </div>
+              ) : null}
+
+              {activeError ? (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700" role="alert">
+                  {activeError}
+                </div>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={loggingIn}
+                className="h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60"
+              >
+                {loggingIn ? <LoaderCircle size={16} className="animate-spin" /> : null}
+                <span>
+                  {loggingIn
+                    ? mode === "login"
+                      ? "Signing in..."
+                      : "Creating account..."
+                    : mode === "login"
+                    ? "Sign In"
+                    : "Create Account"}
+                </span>
+              </button>
+            </form>
+
+            <p className="text-center text-xs text-stone-500">
+              {mode === "login" ? "New to Connect?" : "Already have an account?"}{" "}
+              <button
+                type="button"
+                onClick={() => switchMode(mode === "login" ? "register" : "login")}
+                className="font-semibold text-emerald-700 hover:text-emerald-800"
+              >
+                {mode === "login" ? "Create an account" : "Sign in"}
+              </button>
             </p>
           </div>
-
-          <form className="auth-form" onSubmit={handleSubmit}>
-            {mode === "register" && (
-              <>
-                <label className="auth-field">
-                  <span>Full name</span>
-                  <input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name"
-                    placeholder="Enter your name" />
-                </label>
-                <label className="auth-field">
-                  <span>Email</span>
-                  <input value={email} onChange={(event) => setEmail(event.target.value)} type="email" autoComplete="email"
-                    placeholder="you@example.com" />
-                </label>
-              </>
-            )}
-            {mode === "login" && (
-              <label className="auth-field">
-                <span>Email or user ID</span>
-                <input value={userId} onChange={(event) => setUserId(event.target.value)} autoComplete="username"
-                  placeholder="you@example.com" />
-              </label>
-            )}
-            <label className="auth-field">
-              <span>Password</span>
-              <span className="auth-password">
-                <input value={password} onChange={(event) => setPassword(event.target.value)} type={showPassword ? "text" : "password"}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  placeholder="Enter password" />
-                <button type="button" onClick={() => setShowPassword((value) => !value)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}>
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </span>
-            </label>
-            {mode === "register" && (
-              <label className="auth-field">
-                <span>Confirm password</span>
-                <input value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)}
-                  type={showPassword ? "text" : "password"} autoComplete="new-password" placeholder="Repeat password" />
-              </label>
-            )}
-            {(loginError || formError) && (
-              <p role="alert" className="auth-error">{formError || loginError}</p>
-            )}
-            <button type="submit" disabled={loggingIn} className="auth-submit">
-              {loggingIn
-                ? (mode === "login" ? "Signing in..." : "Creating account...")
-                : (mode === "login" ? "Sign in" : "Create account")}
-            </button>
-          </form>
-
-          <p className="auth-switch">
-            {mode === "login" ? "Don't have an account?" : "Already have an account?"}
-            <button type="button" onClick={() => switchMode(mode === "login" ? "register" : "login")}>
-              {mode === "login" ? "Create account" : "Sign in"}
-            </button>
-          </p>
-        </div>
-        <p className="auth-panel__footer">Simple, thoughtful messaging for the people who matter.</p>
-      </section>
+        </section>
+      </div>
     </main>
   )
 }

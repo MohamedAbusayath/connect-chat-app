@@ -23,12 +23,19 @@ function createUserService({ mongoEnabled, demoStore }) {
 
   async function updateProfile(userId, updates) {
     if (mongoEnabled) {
-      const user = await models.User.findByIdAndUpdate(userId, updates, {
-        returnDocument: "after",
-        runValidators: true,
-      });
-      if (!user) throw new ApiError(404, "User not found");
-      return publicUser(user);
+      try {
+        const user = await models.User.findByIdAndUpdate(userId, updates, {
+          returnDocument: "after",
+          runValidators: true,
+        });
+        if (!user) throw new ApiError(404, "User not found");
+        return publicUser(user);
+      } catch (error) {
+        if (error?.code === 11000 && error?.keyPattern?.username) {
+          throw new ApiError(409, "Username is already taken", "USERNAME_TAKEN");
+        }
+        throw error;
+      }
     }
     const user = demoStore.findById(userId);
     if (!user) throw new ApiError(404, "User not found");
