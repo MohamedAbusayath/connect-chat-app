@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -5,10 +6,15 @@ pipeline {
         stage('Deploy') {
             steps {
                 sshagent(['app-vm-ssh']) {
-                    sh 'cd ~/connect-chat-app && git pull origin main && sudo docker compose up -d --build'
+                    sh '''
+                        ssh -o StrictHostKeyChecking=accept-new swanxa@172.16.1.4 '
+                            cd /home/swanxa/connect-chat-app &&
+                            git pull origin main &&
+                            sudo docker compose up -d --build
+                        '
+                    '''
                 }
             }
         }
     }
 }
-
