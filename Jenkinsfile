@@ -18,7 +18,7 @@ pipeline {
 
         stage('Deploy Application') {
             steps {
-                sh 'docker compose up -d --no-deps backend frontend'
+                sh 'docker compose up -d --no-deps --force-recreate backend frontend'
             }
         }
 
