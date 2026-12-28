@@ -44,3 +44,9 @@ services:
 
 volumes:
   rabbitmq_data:
+
+env_file:
+  - ./backend/.env
+
+env_file:
+  - ./frontend/.env
