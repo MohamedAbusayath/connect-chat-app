@@ -1,36 +1,31 @@
-
 pipeline {
     agent {
         label 'agent-node'
     }
 
     stages {
-
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
+        stage('Build Application') {
+            steps {
+                sh 'docker compose build backend frontend'
+            }
+        }
+
         stage('Deploy Application') {
             steps {
-                sh '''
-                    echo "Deploying application..."
-
-                    docker compose down
-
-                    docker compose up -d --build
-                '''
+                sh 'docker compose up -d --no-deps backend frontend'
             }
         }
 
         stage('Verify Deployment') {
             steps {
-                sh '''
-                    docker compose ps
-                '''
+                sh ' docker compose ps
             }
         }
     }
 }
-
