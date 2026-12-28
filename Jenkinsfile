@@ -36,28 +36,52 @@ pipeline {
 
     post {
         always {
-            withCredentials([
-                string(credentialsId: 'telegram-bot-token', variable: 'BOT_TOKEN'),
-                string(credentialsId: 'telegram-chat-id', variable: 'CHAT_ID')
-            ]) {
-                sh '''
-                    REPO=$(basename -s .git "$(git config --get remote.origin.url)")
-                    COMMIT_MSG=$(git log -1 --pretty=%s)
-                    COMMITTED_BY=$(git log -1 --pretty=%an)
+            script {
+                def status = currentBuild.currentResult
 
-                    curl -sS --fail -X POST \
-                    "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
-                    --data-urlencode "chat_id=${CHAT_ID}" \
-                    --data-urlencode "text=🚀 Jenkins Deployment
+                withCredentials([
+                    string(credentialsId: 'telegram-bot-token', variable: 'BOT_TOKEN'),
+                    string(credentialsId: 'telegram-chat-id', variable: 'CHAT_ID')
+                ]) {
+                    def repo = sh(
+                        script: "basename -s .git \"$(git config --get remote.origin.url)\"",
+                        returnStdout: true
+                    ).trim()
 
-                    Status: ${BUILD_STATUS:-UNKNOWN}
-                    Repository: ${REPO}
-                    Build Number: #${BUILD_NUMBER}
-                    Commit Message: ${COMMIT_MSG}
-                    Committed By: ${COMMITTED_BY}
+                    def commitMsg = sh(
+                        script: "git log -1 --pretty=%s",
+                        returnStdout: true
+                    ).trim()
 
-                    Build URL: ${BUILD_URL}"
-                '''
+                    def committedBy = sh(
+                        script: "git log -1 --pretty=%an",
+                        returnStdout: true
+                    ).trim()
+
+                    def message = """🚀 Jenkins Deployment
+
+Status: ${status}
+Repository: ${repo}
+Build Number: #${env.BUILD_NUMBER}
+Commit Message: ${commitMsg}
+Committed By: ${committedBy}
+
+Build URL: ${env.BUILD_URL}"""
+
+                    try {
+                        sh(
+                            script: '''
+                                curl -sS --fail -X POST \
+                                "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+                                --data-urlencode "chat_id=${CHAT_ID}" \
+                                --data-urlencode "text=${MESSAGE}"
+                            ''',
+                            environment: ["MESSAGE=${message}"]
+                        )
+                    } catch (err) {
+                        echo "Telegram notification failed: ${err.getMessage()}"
+                    }
+                }
             }
         }
     }
