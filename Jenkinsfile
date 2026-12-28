@@ -1,20 +1,35 @@
-
 pipeline {
-    agent any
+    agent {
+        label 'agent-node'
+    }
 
     stages {
-        stage('Deploy') {
+
+        stage('Checkout') {
             steps {
-                sshagent(['app-vm-ssh']) {
-                    sh '''
-                        ssh -o StrictHostKeyChecking=accept-new swanxa@172.16.1.4 '
-                            cd /home/swanxa/connect-chat-app &&
-                            git pull origin main &&
-                            sudo docker compose up -d --build
-                        '
-                    '''
-                }
+                checkout scm
+            }
+        }
+
+        stage('Deploy Application') {
+            steps {
+                sh '''
+                    echo "Deploying application..."
+
+                    docker compose down
+
+                    docker compose up -d --build
+                '''
+            }
+        }
+
+        stage('Verify Deployment') {
+            steps {
+                sh '''
+                    docker compose ps
+                '''
             }
         }
     }
 }
+
