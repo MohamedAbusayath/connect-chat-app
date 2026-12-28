@@ -24,7 +24,11 @@ pipeline {
 
         stage('Verify Deployment') {
             steps {
-                sh ' docker compose ps
+                sh '''
+                    docker compose ps
+                    docker logs --tail 20 backend-container
+                    docker logs --tail 20 chat-app1
+                '''
             }
         }
     }
