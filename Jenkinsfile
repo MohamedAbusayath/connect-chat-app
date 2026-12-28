@@ -44,42 +44,44 @@ pipeline {
                     string(credentialsId: 'telegram-chat-id', variable: 'CHAT_ID')
                 ]) {
                     def repo = sh(
-                        script: "basename -s .git \"$(git config --get remote.origin.url)\"",
+                        script: 'basename -s .git "$(git config --get remote.origin.url)"',
                         returnStdout: true
                     ).trim()
 
                     def commitMsg = sh(
-                        script: "git log -1 --pretty=%s",
+                        script: 'git log -1 --pretty=%s',
                         returnStdout: true
                     ).trim()
 
                     def committedBy = sh(
-                        script: "git log -1 --pretty=%an",
+                        script: 'git log -1 --pretty=%an',
                         returnStdout: true
                     ).trim()
 
-                    def message = """🚀 Jenkins Deployment
-
-Status: ${status}
-Repository: ${repo}
-Build Number: #${env.BUILD_NUMBER}
-Commit Message: ${commitMsg}
-Committed By: ${committedBy}
-
-Build URL: ${env.BUILD_URL}"""
-
-                    try {
-                        sh(
-                            script: '''
+                    withEnv([
+                        "BUILD_STATUS=${status}",
+                        "REPO=${repo}",
+                        "COMMIT_MSG=${commitMsg}",
+                        "COMMITTED_BY=${committedBy}"
+                    ]) {
+                        try {
+                            sh '''
                                 curl -sS --fail -X POST \
                                 "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
                                 --data-urlencode "chat_id=${CHAT_ID}" \
-                                --data-urlencode "text=${MESSAGE}"
-                            ''',
-                            environment: ["MESSAGE=${message}"]
-                        )
-                    } catch (err) {
-                        echo "Telegram notification failed: ${err.getMessage()}"
+                                --data-urlencode "text=🚀 Jenkins Deployment
+
+Status: ${BUILD_STATUS}
+Repository: ${REPO}
+Build Number: #${BUILD_NUMBER}
+Commit Message: ${COMMIT_MSG}
+Committed By: ${COMMITTED_BY}
+
+Build URL: ${BUILD_URL}"
+                            '''
+                        } catch (err) {
+                            echo "Telegram notification failed: ${err.getMessage()}"
+                        }
                     }
                 }
             }
