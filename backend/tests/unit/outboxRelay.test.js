@@ -154,3 +154,45 @@ test("processBatch marks published on confirm and schedules retry / failed on er
   assert.equal(store.docs[1].attempts, 3);
   assert.equal(store.docs[1].lastError, "Broker NACK");
 });
+
+test("processBatch logs warning and does not count published when outbox claim ownership is lost", async () => {
+  const now = new Date();
+  const store = createInMemoryOutboxStore([
+    {
+      _id: "1",
+      eventId: "evt-lost",
+      eventType: "order.placed",
+      payload: { orderId: "ORD-1" },
+      occurredAt: now,
+      status: "pending",
+      attempts: 0,
+      nextAttemptAt: now,
+      lockedAt: null,
+      claimToken: null,
+    },
+  ]);
+
+  const warnings = [];
+  const relay = createOutboxRelay({
+    OutboxEvent: store,
+    logger: {
+      info() {},
+      error() {},
+      warn(msg, meta) {
+        warnings.push({ msg, meta });
+      },
+    },
+    eventPublisher: {
+      publishEvent: async () => {
+        // Simulate another worker stealing the expired lease before markPublished
+        store.docs[0].claimToken = "other-worker-token";
+        return { success: true };
+      },
+    },
+  });
+
+  const result = await relay.processBatch();
+  assert.deepEqual(result, { claimed: 1, published: 0, failed: 0 });
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0].msg, /lost ownership/i);
+});

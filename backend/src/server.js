@@ -6,7 +6,12 @@ const { createServices } = require("./services");
 const { createSocketServer } = require("./sockets/socket");
 const { startPaymentExpiryScheduler } = require("./modules/payments/payment.scheduler");
 const logger = require("./utils/logger");
-const { connectRabbitMQ, closeRabbitMQ } = require("./config/rabbitmq");
+const {
+  connectRabbitMQ,
+  closeRabbitMQ,
+  registerConsumerRecovery,
+  isRabbitMQShuttingDown,
+} = require("./config/rabbitmq");
 const { setupRabbitMQTopology } = require("./messaging/topology");
 const { ProcessedEvent } = require("./models/ProcessedEvent");
 const { createIdempotencyService } = require("./messaging/idempotency.service");
@@ -65,32 +70,103 @@ async function start() {
   const server = http.createServer(app);
   const io = createSocketServer(server, services);
 
-  const consumers = [];
+  const activeConsumers = new Map();
   if (rabbitmq) {
     const idempotencyService = createIdempotencyService({ ProcessedEvent });
-    const sharedOpts = {
-      consumerChannel: rabbitmq.consumerChannel,
-      publisherChannel: rabbitmq.publisherChannel,
-      idempotencyService,
-      maxRetries: config.rabbitmqMaxRetries,
-      logger,
-    };
-    consumers.push(
-      createNotificationConsumer({ ...sharedOpts, io }),
-      createChatEventConsumer({ ...sharedOpts, messageService: services.messages }),
-      createInvoiceConsumer({ ...sharedOpts, invoiceService: services.invoices }),
-      createPaymentReconcileConsumer({ ...sharedOpts, paymentService: services.payments })
-    );
-    for (const consumer of consumers) {
-      await consumer.start();
+    const consumerSpecs = [
+      {
+        name: "notification",
+        build: (ch) =>
+          createNotificationConsumer({
+            consumerChannel: ch,
+            publisherChannel: rabbitmq.publisherChannel,
+            idempotencyService,
+            maxRetries: config.rabbitmqMaxRetries,
+            logger,
+            io,
+          }),
+      },
+      {
+        name: "chat-event",
+        build: (ch) =>
+          createChatEventConsumer({
+            consumerChannel: ch,
+            publisherChannel: rabbitmq.publisherChannel,
+            idempotencyService,
+            maxRetries: config.rabbitmqMaxRetries,
+            logger,
+            messageService: services.messages,
+          }),
+      },
+      {
+        name: "invoice",
+        build: (ch) =>
+          createInvoiceConsumer({
+            consumerChannel: ch,
+            publisherChannel: rabbitmq.publisherChannel,
+            idempotencyService,
+            maxRetries: config.rabbitmqMaxRetries,
+            logger,
+            invoiceService: services.invoices,
+          }),
+      },
+      {
+        name: "payment-reconcile",
+        build: (ch) =>
+          createPaymentReconcileConsumer({
+            consumerChannel: ch,
+            publisherChannel: rabbitmq.publisherChannel,
+            idempotencyService,
+            maxRetries: config.rabbitmqMaxRetries,
+            logger,
+            paymentService: services.payments,
+          }),
+      },
+    ];
+
+    try {
+      for (const spec of consumerSpecs) {
+        const consumer = spec.build(rabbitmq.consumerChannels[spec.name]);
+        await consumer.start();
+        activeConsumers.set(spec.name, consumer);
+        registerConsumerRecovery(spec.name, async (newChannel) => {
+          logger.info("RabbitMQ consumer recovery started", { consumerName: spec.name });
+          const restarted = spec.build(newChannel);
+          await restarted.start();
+          if (isRabbitMQShuttingDown()) {
+            await restarted.stop().catch(() => {});
+            return;
+          }
+          activeConsumers.set(spec.name, restarted);
+          logger.info("RabbitMQ consumer recovery completed", { consumerName: spec.name });
+        });
+      }
+    } catch (startupError) {
+      for (const started of activeConsumers.values()) {
+        await started.stop().catch(() => {});
+      }
+      activeConsumers.clear();
+      await closeRabbitMQ().catch(() => {});
+      throw startupError;
     }
   }
 
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(config.port, resolve);
-  });
-  logger.info(`Server running on port ${config.port}`);
+  try {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(config.port, resolve);
+    });
+    logger.info(`Server running on port ${config.port}`);
+  } catch (listenError) {
+    for (const started of activeConsumers.values()) {
+      await started.stop().catch(() => {});
+    }
+    activeConsumers.clear();
+    await new Promise((resolve) => io.close(resolve));
+    if (mongoose.connection.readyState) await mongoose.disconnect();
+    if (rabbitmq) await closeRabbitMQ().catch(() => {});
+    throw listenError;
+  }
 
   const paymentExpiryScheduler = startPaymentExpiryScheduler({
     paymentService: services.payments,
@@ -100,9 +176,10 @@ async function start() {
 
   async function shutdown() {
     paymentExpiryScheduler.stop();
-    for (const consumer of consumers) {
+    for (const consumer of activeConsumers.values()) {
       await consumer.stop().catch(() => {});
     }
+    activeConsumers.clear();
     await new Promise((resolve) => io.close(resolve));
     if (mongoose.connection.readyState) await mongoose.disconnect();
     if (rabbitmq) await closeRabbitMQ();

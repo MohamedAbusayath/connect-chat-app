@@ -1,4 +1,4 @@
-const { handleMessageFailure } = require("../retry.helper");
+const { handleMessageFailure, handleContentionRedelivery } = require("../retry.helper");
 const defaultLogger = require("../../utils/logger");
 
 function validateParsedEvent(event) {
@@ -70,7 +70,22 @@ function createBaseConsumer({
           return;
         }
 
-        throw new Error("Event is currently being processed by another worker");
+        try {
+          await handleContentionRedelivery({
+            message,
+            consumerChannel,
+            publisherChannel,
+            consumerName,
+          });
+        } catch (contentionError) {
+          logger.error("Contention redelivery handoff failed; leaving message unacknowledged", {
+            consumerName,
+            queue,
+            eventId: event.eventId,
+            message: contentionError.message,
+          });
+        }
+        return;
       }
 
       await processEvent(event, message);

@@ -117,7 +117,14 @@ function createOutboxRelay({
             payload: event.payload,
           });
           const updated = await markPublished(event, claimToken);
-          if (updated) published += 1;
+          if (updated) {
+            published += 1;
+          } else {
+            logger.warn("Outbox relay lost ownership of claim before marking published", {
+              eventId: event.eventId,
+              claimToken,
+            });
+          }
         } catch (error) {
           failed += 1;
           logger.error("Outbox event publish failed", {

@@ -207,7 +207,20 @@ test("active in-flight claim and claim ownership loss route to retry instead of 
   );
   assert.equal(inFlightMocks.published.length, 1);
   assert.equal(inFlightMocks.published[0].routingKey, "retry.5s");
+  assert.equal(inFlightMocks.published[0].options.headers["x-retry-count"], undefined);
+  assert.equal(inFlightMocks.published[0].options.headers["x-contention-count"], 1);
   assert.equal(inFlightMocks.acked.length, 1);
+
+  const inFlightFailMocks = createMockChannels({ confirmError: new Error("Broker NACK") });
+  const inFlightFailConsumer = createNotificationConsumer({
+    consumerChannel: inFlightFailMocks.consumerChannel,
+    publisherChannel: inFlightFailMocks.publisherChannel,
+    idempotencyService: createMockIdempotency({ claimResult: { claimed: false, reason: "in_flight" } }),
+  });
+  await inFlightFailConsumer.handleMessage(
+    makeMessage({ eventId: "evt-inf-fail", eventType: "order.placed", payload: { orderId: "1" } })
+  );
+  assert.equal(inFlightFailMocks.acked.length, 0);
 
   const lostMocks = createMockChannels();
   const lostConsumer = createNotificationConsumer({

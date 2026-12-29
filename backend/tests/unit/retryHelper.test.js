@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
-const { handleMessageFailure, resolveRetryRoutingKey } = require("../../src/messaging/retry.helper");
+const { handleMessageFailure, handleContentionRedelivery, resolveRetryRoutingKey } = require("../../src/messaging/retry.helper");
 
 function createMockChannels({ publishReturn = true, emitDrain = false, confirmError = null } = {}) {
   const published = [];
@@ -102,6 +102,48 @@ test("rejects unknown consumerName without publishing or ACKing", async () => {
   assert.equal(acked.length, 0);
 });
 
+test("malformed x-contention-count headers route directly to DLQ with invalid_contention_count", async () => {
+  const { publisherChannel, consumerChannel, published, acked } = createMockChannels();
+
+  for (const badVal of ["abc", -3, 1.5, Infinity, null]) {
+    const res = await handleContentionRedelivery({
+      message: makeMessage({ headers: { "x-contention-count": badVal } }),
+      consumerChannel,
+      publisherChannel,
+      consumerName: "notification",
+    });
+    assert.equal(res.action, "dlq");
+    assert.equal(res.exchange, "connect.dlx");
+    assert.equal(res.failureReason, "invalid_contention_count");
+  }
+  assert.equal(published.length, 5);
+  assert.equal(published[0].options.headers["x-failure-reason"], "invalid_contention_count");
+  assert.equal(published[0].options.headers["x-contention-count"], undefined);
+  assert.equal(acked.length, 5);
+});
+
+test("malformed x-retry-count headers route directly to DLQ with invalid_retry_count", async () => {
+  const { publisherChannel, consumerChannel, published, acked } = createMockChannels();
+
+  for (const badVal of ["abc", -1, 2.5, Infinity, null]) {
+    const res = await handleMessageFailure({
+      message: makeMessage({ headers: { "x-retry-count": badVal, "x-custom": "keep-me" } }),
+      consumerChannel,
+      publisherChannel,
+      error: new Error("Boom"),
+      consumerName: "notification",
+    });
+    assert.equal(res.action, "dlq");
+    assert.equal(res.exchange, "connect.dlx");
+    assert.equal(res.failureReason, "invalid_retry_count");
+  }
+  assert.equal(published.length, 5);
+  assert.equal(published[0].options.headers["x-failure-reason"], "invalid_retry_count");
+  assert.equal(published[0].options.headers["x-custom"], "keep-me");
+  assert.equal(published[0].options.headers["x-retry-count"], undefined);
+  assert.equal(acked.length, 5);
+});
+
 test("handles backpressure drain, error, close, and timeout", async () => {
   const drainMocks = createMockChannels({ publishReturn: false, emitDrain: true });
   const res = await handleMessageFailure({
@@ -190,6 +232,48 @@ test("rejects safely without ACKing when publisher channel is already closed", a
     { message: "Channel closed" }
   );
   assert.equal(acked.length, 0);
+});
+
+test("malformed x-contention-count headers route directly to DLQ with invalid_contention_count", async () => {
+  const { publisherChannel, consumerChannel, published, acked } = createMockChannels();
+
+  for (const badVal of ["abc", -3, 1.5, Infinity, null]) {
+    const res = await handleContentionRedelivery({
+      message: makeMessage({ headers: { "x-contention-count": badVal } }),
+      consumerChannel,
+      publisherChannel,
+      consumerName: "notification",
+    });
+    assert.equal(res.action, "dlq");
+    assert.equal(res.exchange, "connect.dlx");
+    assert.equal(res.failureReason, "invalid_contention_count");
+  }
+  assert.equal(published.length, 5);
+  assert.equal(published[0].options.headers["x-failure-reason"], "invalid_contention_count");
+  assert.equal(published[0].options.headers["x-contention-count"], undefined);
+  assert.equal(acked.length, 5);
+});
+
+test("malformed x-retry-count headers route directly to DLQ with invalid_retry_count", async () => {
+  const { publisherChannel, consumerChannel, published, acked } = createMockChannels();
+
+  for (const badVal of ["abc", -1, 2.5, Infinity, null]) {
+    const res = await handleMessageFailure({
+      message: makeMessage({ headers: { "x-retry-count": badVal, "x-custom": "keep-me" } }),
+      consumerChannel,
+      publisherChannel,
+      error: new Error("Boom"),
+      consumerName: "notification",
+    });
+    assert.equal(res.action, "dlq");
+    assert.equal(res.exchange, "connect.dlx");
+    assert.equal(res.failureReason, "invalid_retry_count");
+  }
+  assert.equal(published.length, 5);
+  assert.equal(published[0].options.headers["x-failure-reason"], "invalid_retry_count");
+  assert.equal(published[0].options.headers["x-custom"], "keep-me");
+  assert.equal(published[0].options.headers["x-retry-count"], undefined);
+  assert.equal(acked.length, 5);
 });
 
 test("routes to DLQ after max retries or on malformed JSON, and does not ACK on NACK", async () => {

@@ -1,4 +1,6 @@
 const ApiError = require("../../utils/ApiError");
+const { config } = require("../../config/env");
+const { recordOutboxEvent } = require("../../messaging/outbox.helper");
 const models = require("../../models");
 
 const ALLOWED_TRANSITIONS = {
@@ -361,12 +363,16 @@ function createOrderService({ mongoEnabled, storeService, invoiceService, invent
       }));
 
       let conversationId = null;
-      if (conversationService && storeService) {
+      let sellerId = null;
+      if (storeService) {
         const shop = mongoEnabled
           ? await models.Shop.findById(cart.shopId).lean()
           : storeService._getMemoryShopById?.(cart.shopId);
-        if (shop?.ownerId && String(shop.ownerId) !== String(customerId)) {
-          const conv = await conversationService.createOrFindDirect(String(customerId), String(shop.ownerId)).catch(() => null);
+        if (shop?.ownerId) {
+          sellerId = String(shop.ownerId);
+        }
+        if (conversationService && sellerId && sellerId !== String(customerId)) {
+          const conv = await conversationService.createOrFindDirect(String(customerId), sellerId).catch(() => null);
           if (conv?.id || conv?._id) conversationId = String(conv.id || conv._id);
         }
       }
@@ -392,8 +398,29 @@ function createOrderService({ mongoEnabled, storeService, invoiceService, invent
         },
       });
 
+      if (mongoEnabled && config.rabbitmqEnabled) {
+        try {
+          await recordOutboxEvent({
+            eventType: "order.placed",
+            eventId: `order:${order.id}:order.placed`,
+            payload: {
+              orderId: String(order.id),
+              orderNumber: order.orderNumber,
+              shopId: String(order.shopId),
+              customerId: String(order.customerId),
+              ...(sellerId ? { sellerId } : {}),
+              ...(conversationId ? { conversationId } : {}),
+            },
+          });
+        } catch (outboxError) {
+          if (!(idempotencyKey && outboxError?.code === 11000)) {
+            throw outboxError;
+          }
+        }
+      }
+
       await cartService.clearCart(customerId, shopId);
-      if (conversationId && messageService?.createOrderEventMessage) {
+      if (!config.rabbitmqEnabled && conversationId && messageService?.createOrderEventMessage) {
         messageService.createOrderEventMessage({
           conversationId,
           senderId: String(customerId),

@@ -1,15 +1,25 @@
 const amqplib = require("amqplib");
 const { config } = require("./env");
 
+const CONSUMER_CHANNEL_NAMES = ["notification", "chat-event", "invoice", "payment-reconcile"];
+
 let connection = null;
 let publisherChannel = null;
-let consumerChannel = null;
+let consumerChannels = {};
 let connectingPromise = null;
+let recoveryPromises = {};
+let isShuttingDown = false;
+const channelRecoveryCallbacks = {};
 
 function resetState() {
   connection = null;
   publisherChannel = null;
-  consumerChannel = null;
+  consumerChannels = {};
+  recoveryPromises = {};
+}
+
+function hasAllConsumerChannels() {
+  return CONSUMER_CHANNEL_NAMES.every((name) => Boolean(consumerChannels[name]));
 }
 
 async function safeClose(target) {
@@ -21,6 +31,94 @@ async function safeClose(target) {
   }
 }
 
+async function createSupervisedConsumerChannel(conn, name, prefetch) {
+  const ch = await conn.createChannel();
+  try {
+    ch.on("error", (error) => {
+      console.error(`RabbitMQ consumer channel (${name}) error:`, error.message);
+    });
+    ch.on("close", () => {
+      if (consumerChannels[name] === ch) {
+        delete consumerChannels[name];
+        if (!isShuttingDown && connection === conn && channelRecoveryCallbacks[name]) {
+          recoverConsumerChannel(name).catch((err) => {
+            console.error(`RabbitMQ consumer channel (${name}) recovery failed:`, err.message);
+          });
+        }
+      }
+    });
+    await ch.prefetch(prefetch);
+    consumerChannels[name] = ch;
+    return ch;
+  } catch (error) {
+    if (consumerChannels[name] === ch) {
+      delete consumerChannels[name];
+    }
+    await safeClose(ch);
+    throw error;
+  }
+}
+
+async function recoverConsumerChannel(name, { backoffMs = 2000, maxRecoveryAttempts = 3 } = {}) {
+  if (!CONSUMER_CHANNEL_NAMES.includes(name)) {
+    throw new Error(`Unknown consumer channel: ${name}`);
+  }
+  if (isShuttingDown || !connection) {
+    return null;
+  }
+  if (consumerChannels[name]) {
+    return consumerChannels[name];
+  }
+  const targetConn = connection;
+  if (!recoveryPromises[name]) {
+    const currentPromise = (async () => {
+      let lastError = null;
+      for (let attempt = 1; attempt <= maxRecoveryAttempts; attempt += 1) {
+        if (backoffMs > 0) {
+          await new Promise((r) => setTimeout(r, backoffMs * attempt));
+        }
+        if (isShuttingDown || connection !== targetConn) return null;
+
+        let ch = null;
+        try {
+          ch = await createSupervisedConsumerChannel(targetConn, name, config.rabbitmqPrefetch);
+          if (isShuttingDown || connection !== targetConn) {
+            if (consumerChannels[name] === ch) delete consumerChannels[name];
+            await safeClose(ch);
+            return null;
+          }
+          if (typeof channelRecoveryCallbacks[name] === "function") {
+            await channelRecoveryCallbacks[name](ch);
+          }
+          if (isShuttingDown || connection !== targetConn) {
+            if (consumerChannels[name] === ch) delete consumerChannels[name];
+            await safeClose(ch);
+            return null;
+          }
+          return ch;
+        } catch (err) {
+          lastError = err;
+          if (consumerChannels[name] === ch) {
+            delete consumerChannels[name];
+          }
+          await safeClose(ch);
+        }
+      }
+      throw lastError || new Error(`Failed to recover consumer channel ${name}`);
+    })().finally(() => {
+      if (recoveryPromises[name] === currentPromise) {
+        delete recoveryPromises[name];
+      }
+    });
+    recoveryPromises[name] = currentPromise;
+  }
+  return recoveryPromises[name];
+}
+
+function registerConsumerRecovery(name, callback) {
+  channelRecoveryCallbacks[name] = callback;
+}
+
 async function establishConnection() {
   if (!config.rabbitmqUrl) {
     throw new Error("RABBITMQ_URL is not configured");
@@ -28,9 +126,9 @@ async function establishConnection() {
 
   let conn = null;
   let pubCh = null;
-  let conCh = null;
 
   try {
+    isShuttingDown = false;
     conn = await amqplib.connect(config.rabbitmqUrl);
 
     conn.on("close", () => {
@@ -54,31 +152,25 @@ async function establishConnection() {
       }
     });
 
-    conCh = await conn.createChannel();
-    conCh.on("error", (error) => {
-      console.error("RabbitMQ consumer channel error:", error.message);
-    });
-    conCh.on("close", () => {
-      if (consumerChannel === conCh) {
-        consumerChannel = null;
-      }
-    });
-
-    await conCh.prefetch(config.rabbitmqPrefetch);
-
     connection = conn;
     publisherChannel = pubCh;
-    consumerChannel = conCh;
+    consumerChannels = {};
+
+    for (const name of CONSUMER_CHANNEL_NAMES) {
+      await createSupervisedConsumerChannel(conn, name, config.rabbitmqPrefetch);
+    }
 
     console.log("RabbitMQ connected successfully");
 
     return {
       connection,
       publisherChannel,
-      consumerChannel,
+      consumerChannels,
     };
   } catch (error) {
-    await safeClose(conCh);
+    for (const ch of Object.values(consumerChannels)) {
+      await safeClose(ch);
+    }
     await safeClose(pubCh);
     await safeClose(conn);
     resetState();
@@ -88,11 +180,11 @@ async function establishConnection() {
 }
 
 async function connectRabbitMQ() {
-  if (connection && publisherChannel && consumerChannel) {
+  if (connection && publisherChannel && hasAllConsumerChannels()) {
     return {
       connection,
       publisherChannel,
-      consumerChannel,
+      consumerChannels,
     };
   }
 
@@ -106,24 +198,36 @@ async function connectRabbitMQ() {
 }
 
 async function closeRabbitMQ() {
+  isShuttingDown = true;
   const pending = connectingPromise;
   if (pending) {
     await pending.catch(() => {});
   }
+  await Promise.allSettled(Object.values(recoveryPromises));
 
-  const conCh = consumerChannel;
+  const isolated = Object.values(consumerChannels);
   const pubCh = publisherChannel;
   const conn = connection;
   resetState();
 
-  await safeClose(conCh);
+  for (const ch of isolated) {
+    await safeClose(ch);
+  }
   await safeClose(pubCh);
   await safeClose(conn);
 
   console.log("RabbitMQ connection closed successfully");
 }
 
+function isRabbitMQShuttingDown() {
+  return isShuttingDown;
+}
+
 module.exports = {
   connectRabbitMQ,
   closeRabbitMQ,
+  recoverConsumerChannel,
+  registerConsumerRecovery,
+  isRabbitMQShuttingDown,
+  CONSUMER_CHANNEL_NAMES,
 };
