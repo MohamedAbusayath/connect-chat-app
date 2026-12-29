@@ -1,4 +1,3 @@
-
 pipeline {
     agent {
         label 'agent-node'
@@ -40,8 +39,7 @@ pipeline {
                 def status = currentBuild.currentResult
 
                 withCredentials([
-                    string(credentialsId: 'telegram-bot-token', variable: 'BOT_TOKEN'),
-                    string(credentialsId: 'telegram-chat-id', variable: 'CHAT_ID')
+                    string(credentialsId: 'telegram-bot-token', variable: 'BOT_TOKEN')
                 ]) {
 
                     def repo = sh(
@@ -60,6 +58,7 @@ pipeline {
                     ).trim()
 
                     withEnv([
+                        "CHAT_ID=-5129891914",
                         "BUILD_STATUS=${status}",
                         "REPO=${repo}",
                         "COMMIT_MSG=${commitMsg}",
@@ -68,7 +67,7 @@ pipeline {
                         try {
                             sh '''
                                 curl -sS --fail -X POST \
-                                "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+                                "https://telegram.org{BOT_TOKEN}/sendMessage" \
                                 --data-urlencode "chat_id=${CHAT_ID}" \
                                 --data-urlencode "text=Jenkins Deployment
 
