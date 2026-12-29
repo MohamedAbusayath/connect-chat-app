@@ -10,6 +10,38 @@ import { useNotifications } from "./NotificationContext"
 
 const ChatContext = createContext(null)
 
+
+function generateClientMessageId() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID();
+  }
+
+  // Fallback for HTTP contexts
+  if (typeof globalThis.crypto?.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+
+    globalThis.crypto.getRandomValues(bytes);
+
+    // Set UUID v4 version and variant bits
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+    const hex = Array.from(bytes, byte =>
+      byte.toString(16).padStart(2, '0')
+    ).join('');
+
+    return [
+      hex.slice(0, 8),
+      hex.slice(8, 12),
+      hex.slice(12, 16),
+      hex.slice(16, 20),
+      hex.slice(20),
+    ].join('-');
+  }
+
+  throw new Error('Secure random ID generation is unavailable. Use HTTPS.');
+}
+
 export function ChatProvider({ children }) {
   const { session, refresh, authenticatedFetch } = useAuth()
   const {
@@ -274,7 +306,7 @@ export function ChatProvider({ children }) {
       activeSocket.emit("message:send", {
         conversationId,
         message: trimmed,
-        clientMessageId: crypto.randomUUID(),
+        clientMessageId: generateClientMessageId(),
       }, (response) => {
         if (response?.status !== "success") {
           reject(new Error(response?.error?.message || "Message could not be sent"))
