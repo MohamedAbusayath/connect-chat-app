@@ -66,8 +66,8 @@ pipeline {
                     ]) {
                         try {
                             sh '''
-                                curl -sS -X POST \
-                                "https://telegram.org{BOT_TOKEN}/sendMessage" \
+                                curl -fsS -X POST \
+                                "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
                                 --data-urlencode "chat_id=${CHAT_ID}" \
                                 --data-urlencode "text=Jenkins Deployment
 
