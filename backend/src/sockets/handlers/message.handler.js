@@ -37,8 +37,8 @@ function registerMessageHandlers(socket, io, services) {
         io.to(conversationRoom(conversationId)).emit(socketEvents.messageNew, result.message);
       }
       ack?.({ status: "success", data: result.message, error: null });
-    } catch {
-      logger.error("Socket message send failed");
+    } catch (error) {
+      console.error("Socket message send failed", error);
       ack?.({ status: "error", error: { code: "INTERNAL_ERROR", message: "Failed to send message" } });
     }
   });
