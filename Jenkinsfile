@@ -1,4 +1,3 @@
-
 pipeline {
     agent {
         label 'agent-node'
@@ -67,7 +66,7 @@ pipeline {
                     ]) {
                         try {
                             sh '''
-                                curl -sS --fail -X POST \
+                                curl -sS -X POST \
                                 "https://telegram.org{BOT_TOKEN}/sendMessage" \
                                 --data-urlencode "chat_id=${CHAT_ID}" \
                                 --data-urlencode "text=Jenkins Deployment
@@ -79,6 +78,7 @@ Commit Message: ${COMMIT_MSG}
 Committed By: ${COMMITTED_BY}
 
 Build URL: ${BUILD_URL}"
+                                echo ""
                             '''
                         } catch (err) {
                             echo "Telegram notification failed: ${err.getMessage()}"
