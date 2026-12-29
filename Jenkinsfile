@@ -43,6 +43,7 @@ pipeline {
                     string(credentialsId: 'telegram-bot-token', variable: 'BOT_TOKEN'),
                     string(credentialsId: 'telegram-chat-id', variable: 'CHAT_ID')
                 ]) {
+
                     def repo = sh(
                         script: 'basename -s .git "$(git config --get remote.origin.url)"',
                         returnStdout: true
@@ -69,7 +70,7 @@ pipeline {
                                 curl -sS --fail -X POST \
                                 "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
                                 --data-urlencode "chat_id=${CHAT_ID}" \
-                                --data-urlencode "text=🚀 Jenkins Deployment
+                                --data-urlencode "text=Jenkins Deployment
 
 Status: ${BUILD_STATUS}
 Repository: ${REPO}
